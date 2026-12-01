@@ -1,11 +1,10 @@
-import asyncio
 import os
 from carthage import *
 import carthage.libvirt
 from carthage.modeling import *
 from carthage.podman import *
 from carthage.oci import *
-from carthage.network import V4Config, persistent_random_mac, NetworkConfig
+from carthage.network import V4Config, persistent_random_mac
 from carthage.systemd import SystemdNetworkModelMixin
 from carthage.modeling import NetworkConfigModel, injector_access
 from carthage.dependency_injection import inject, InjectionKey
@@ -24,68 +23,51 @@ class AlreadyRunningMachine(Machine):
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
         self.running = True
-    
 
-@inject(device_model=InjectionKey('device_model'))
-def build_v4_config(device_model) -> Optional[V4Config]:
-    '''Build V4Config from device model, only setting non-falsy values.
-    
-    This function only sets v4_config attributes if the device model properties
-    are non-falsy. Gateway and DNS servers are typically not set on devices
-    (we don't want to override the V4Config in this case).
-    
-    dhcp is deprecated in the device model and is ignored here.
+def build_net_config(device, networks):
+    '''Build a NetworkConfigModel with one link per NIC of *device*.
+
+    *networks* is the current topology's ``networks`` mapping.  A NIC whose
+    ``network`` is unset is attached to ``default_network``.  A NIC whose
+    ``network`` names a segment missing from the current topology is also
+    attached to ``default_network``, and a warning is logged.
     '''
-    if not device_model:
-        return None
-    
-    kwargs = {}
-    
-    # Only set address if non-falsy
-    if device_model.ipv4_manual:
-        kwargs['address'] = str(device_model.ipv4_manual)
-    
-    # Only set gateway if non-falsy (typically not set on devices)
-    if device_model.gateway:
-        kwargs['gateway'] = str(device_model.gateway)
-    
-    # Only set dns_servers if non-empty
-    if device_model.dns_servers:
-        kwargs['dns_servers'] = tuple(str(s) for s in device_model.dns_servers)
-    
-    # Only create V4Config if we have static configuration
-    if kwargs.get('address') or kwargs.get('gateway') or kwargs.get('dns_servers'):
-        return V4Config(**kwargs)
-    return None
+    fqdn = device.name if '.' in device.name else f'{device.name}.whs.local'
 
+    class net_config(NetworkConfigModel):
+        def __init__(self, **kwargs):
+            super().__init__(**kwargs)
+            for i, nic in enumerate(device.nics):
+                extra = {}
+                # Static addressing only when the NIC opts out of DHCP and has an address.
+                if not nic.dhcp and nic.ipv4_address:
+                    extra['v4_config'] = V4Config(
+                        address=str(nic.ipv4_address),
+                        dhcp=False,
+                        # None inherits the segment's gateway; False = no default route
+                        gateway=str(nic.gateway) if nic.gateway else (None if i == 0 else False),
+                        dns_servers=tuple(str(s) for s in device.dns_servers) or None,
+                    )
+                elif not nic.dhcp:
+                    print(
+                        "Device '%s' NIC '%s' has dhcp=False but no ipv4_address; "
+                        "it will inherit the segment's addressing.",
+                        device.name, nic.name)
+                if nic.network and nic.network not in networks:
+                    print(
+                        "Device '%s' NIC '%s' references network '%s' which is not in "
+                        "topology networks %s; falling back to 'default_network'.",
+                        device.name, nic.name, nic.network, sorted(networks))
+                segment = nic.network if nic.network in networks else 'default_network'
+                self.add(
+                    nic.interface_name,
+                    net=InjectionKey(segment),
+                    mac=nic.mac_address or persistent_random_mac,
+                    dns_name=fqdn if i == 0 else '',
+                    **extra,
+                )
 
-@inject(
-    device_model=InjectionKey('device_model'),
-    injector=Injector,
-)
-def build_mac(interface, device_model, injector) -> Optional[str]:
-    '''Use the user-defined MAC, or ask Carthage for a persistent random one.'''
-    if device_model.mac_address:
-        return device_model.mac_address
-    return injector(persistent_random_mac, interface=interface)
-
-
-@inject(device_model=InjectionKey('device_model'))
-def build_dns_name(device_model) -> str:
-    '''Build the fully qualified DNS name for a device.'''
-    name = device_model.name
-    return name if '.' in name else f'{name}.whs.local'
-
-
-class DeviceNetworkConfig(NetworkConfigModel):
-    add(
-        'eth0', 
-        mac=build_mac, 
-        dns_name=build_dns_name, 
-        v4_config=build_v4_config, 
-        net=injector_access('default_network'),
-        )
-
+    return net_config
 
 @inject(model_store=ModelStore, ainjector=AsyncInjector)
 async def build_layout(model_store, ainjector, *, load_model_store=True) -> CarthageLayout:
@@ -122,7 +104,7 @@ async def build_layout(model_store, ainjector, *, load_model_store=True) -> Cart
         from .images import WhsRouter
         add_provider(podman_container_host, LocalPodmanContainerHost)
         add_provider(persistent_seed_path, assignments_path)
-        add_provider(InjectionKey(NetworkConfig), DeviceNetworkConfig, allow_multiple=True)
+
         #: Define a WhsNetworkModel for each network of the current topology.
         injector(load_topology, locals())
 
@@ -194,6 +176,7 @@ async def build_layout(model_store, ainjector, *, load_model_store=True) -> Cart
                     *device_dns_options,
                     '--dns-search=whs.local',
                 ]
+                net_config = build_net_config(device, topology['networks'])   # NEW
 
             return whs_container
 
@@ -204,6 +187,7 @@ async def build_layout(model_store, ainjector, *, load_model_store=True) -> Cart
                 name = device.name
                 add_provider(machine_implementation_key, dependency_quote(BareMetalMachine))
                 machine_mixins = (AlreadyRunningMachine,)
+                net_config = build_net_config(device, topology['networks'])   # NEW
 
             return whs_bare_metal
 
@@ -232,6 +216,7 @@ async def build_layout(model_store, ainjector, *, load_model_store=True) -> Cart
                 console_needed = 'vnc' if device.display==True else False
                 add_provider(machine_implementation_key, dependency_quote(carthage.libvirt.Vm))
                 add_provider(carthage.libvirt.vm_image_key, vm_image)
+                net_config = build_net_config(device, topology['networks'])   # NEW
 
             return whs_vm
 

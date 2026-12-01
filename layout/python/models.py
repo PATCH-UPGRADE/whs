@@ -1,5 +1,6 @@
 from __future__ import annotations # At least until python3.14
 from functools import wraps
+from ipaddress import IPv4Address
 from typing import Any, Callable, Literal, Optional, ClassVar, TypeVar
 from pydantic import  ConfigDict, Field, IPvAnyAddress, model_serializer, model_validator, BaseModel
 from pathlib import Path
@@ -393,6 +394,46 @@ class ContainerImage(IdentifiedModel):
     description: str = Field(description='Description or tags', default='')
     version: str = Field(description='Version name or number or both', default='', max_length=24)
 
+
+class NIC(BaseModel):
+    model_config = default_model_config
+
+    name: str = Field(description='Given name for the Network Interface Card', min_length=3, max_length=20)
+    description: str = Field(description='Description or tags', default='')
+
+    dhcp: bool = Field(description='Leave True to use DHCP. If a static is desired, set this to False and set ipv4_address, gateway, and device.dns_servers.', default=True)
+    interface_name: str = Field(pattern=r'^[a-z][a-z0-9]{0,14}$')
+    mac_address: Optional[str] = Field(default=None, pattern=r'^([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$')
+    ipv4_address: Optional[IPv4Address] = Field(description='Static IP address', default=None)
+    gateway: Optional[IPv4Address] = Field(description='Default gateway', default=None)
+
+    network: Optional[str] = Field(
+        default=None,
+        description=(
+            'Name of the network segment this NIC attaches to, as listed under '
+            '"networks" for the current topology in topology.yml. '
+            "If unset, the topology's default network is used."
+        ),
+    )
+
+    @model_validator(mode='after')
+    def check_addressing(self):
+        for label, value in (('ipv4_address', self.ipv4_address), ('gateway', self.gateway)):
+            if value is not None and not isinstance(value, IPv4Address):
+                raise ValueError(f'{label} must be an IPv4 address, got {value}')
+        if self.dhcp:
+            if self.ipv4_address is not None or self.gateway is not None:
+                raise ValueError(
+                    'ipv4_address and gateway are only used when dhcp is False; '
+                    'clear them or set dhcp to False')
+        else:
+            if self.ipv4_address is None:
+                raise ValueError('ipv4_address is required when dhcp is False')
+        if self.gateway is not None and self.ipv4_address is None:
+            raise ValueError('gateway requires ipv4_address')
+        return self
+
+
 class Device(IdentifiedModel):
     model_config = default_model_config
     id: str = Field(default_factory=lambda: uuid4().hex)
@@ -414,10 +455,7 @@ class Device(IdentifiedModel):
     vm_image_id: Optional[str] = Field(description='The id of an existing VM image', default=None)
     container_image_id: Optional[str] = Field(description='The id of an existing container image. Alternatively, specifying an image:tag or image URI will create the image for you.', default=None)
 
-    dhcp: bool = Field(description='Leave True to use DHCP. If a static is desired, set this to False and set ipv4_manual, gateway, and dns_servers.', default=True)
-    mac_address: Optional[str] = Field(description='Hardware MAC address', default=None, pattern=r"^([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$")
-    ipv4_manual: Optional[IPvAnyAddress] = Field(description='Static IP address', default=None)
-    gateway: Optional[IPvAnyAddress] = Field(description='Default gateway', default=None)
+    nics: list[NIC] = Field(default_factory=list)
     dns_servers: list[IPvAnyAddress] = Field(default_factory=list)
 
     @model_serializer(mode='wrap')
@@ -452,6 +490,14 @@ class Device(IdentifiedModel):
             data['container_image_id'] = store.resolve_image(device_type='container', image=data['container_image']).id
             del data['container_image']
         return data
+
+    @model_validator(mode='after')
+    def _unique_nic_interface_names(self):
+        names = [nic.interface_name for nic in self.nics]
+        dupes = sorted({n for n in names if names.count(n) > 1})
+        if dupes:
+            raise ValueError(f"Device '{self.name}' has duplicate NIC interface names: {dupes}")
+        return self
 
 # Frontend will basically always want the device with image so this is the intermediate class to faciliate that
 class DeviceWithImage(Device):
