@@ -297,6 +297,8 @@ __all__ = [
     'VmImage',
     'ContainerImage',
     'Device',
+    'DeviceWithImage',
+    'NIC',
     'Pcap',
     'GlobalSettings',
     'ModelStore',
@@ -418,9 +420,6 @@ class NIC(BaseModel):
 
     @model_validator(mode='after')
     def check_addressing(self):
-        for label, value in (('ipv4_address', self.ipv4_address), ('gateway', self.gateway)):
-            if value is not None and not isinstance(value, IPv4Address):
-                raise ValueError(f'{label} must be an IPv4 address, got {value}')
         if self.dhcp:
             if self.ipv4_address is not None or self.gateway is not None:
                 raise ValueError(
@@ -429,10 +428,14 @@ class NIC(BaseModel):
         else:
             if self.ipv4_address is None:
                 raise ValueError('ipv4_address is required when dhcp is False')
+
         if self.gateway is not None and self.ipv4_address is None:
             raise ValueError('gateway requires ipv4_address')
+
         return self
 
+def _default_nic():
+    return [NIC(name='eth0', description='Default eth0 NIC', interface_name='eth0')]
 
 class Device(IdentifiedModel):
     model_config = default_model_config
@@ -455,7 +458,7 @@ class Device(IdentifiedModel):
     vm_image_id: Optional[str] = Field(description='The id of an existing VM image', default=None)
     container_image_id: Optional[str] = Field(description='The id of an existing container image. Alternatively, specifying an image:tag or image URI will create the image for you.', default=None)
 
-    nics: list[NIC] = Field(default_factory=list)
+    nics: list[NIC] = Field(default_factory=_default_nic, description='Network interface card. Defaults to one DHCP NIC (eth0) on the default network when omitted. Pass an empty list for a device with no network.')
     dns_servers: list[IPvAnyAddress] = Field(default_factory=list)
 
     @model_serializer(mode='wrap')
@@ -492,11 +495,18 @@ class Device(IdentifiedModel):
         return data
 
     @model_validator(mode='after')
-    def _unique_nic_interface_names(self):
+    def enforce_unique_nic_fields(self):
         names = [nic.interface_name for nic in self.nics]
-        dupes = sorted({n for n in names if names.count(n) > 1})
-        if dupes:
-            raise ValueError(f"Device '{self.name}' has duplicate NIC interface names: {dupes}")
+        mac_addresses = [nic.mac_address.lower() for nic in self.nics if nic.mac_address]
+
+        name_dupes = sorted({n for n in names if names.count(n) > 1})
+        mac_dupes = sorted({m for m in mac_addresses if mac_addresses.count(m) > 1})
+
+        if name_dupes:
+            raise ValueError(f"Device '{self.name}' has duplicate NIC interface names: {name_dupes}")
+        if mac_dupes:
+            raise ValueError(f"Device '{self.name}' has duplicate NIC mac addresses: {mac_dupes}")
+
         return self
 
 # Frontend will basically always want the device with image so this is the intermediate class to faciliate that

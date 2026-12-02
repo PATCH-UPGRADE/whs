@@ -48,14 +48,9 @@ def build_net_config(device, networks):
                         gateway=str(nic.gateway) if nic.gateway else (None if i == 0 else False),
                         dns_servers=tuple(str(s) for s in device.dns_servers) or None,
                     )
-                elif not nic.dhcp:
-                    print(
-                        "Device '%s' NIC '%s' has dhcp=False but no ipv4_address; "
-                        "it will inherit the segment's addressing.",
-                        device.name, nic.name)
                 if nic.network and nic.network not in networks:
                     print(
-                        "Device '%s' NIC '%s' references network '%s' which is not in "
+                        f"Device '%s' NIC '%s' references network '%s' which is not in "
                         "topology networks %s; falling back to 'default_network'.",
                         device.name, nic.name, nic.network, sorted(networks))
                 segment = nic.network if nic.network in networks else 'default_network'

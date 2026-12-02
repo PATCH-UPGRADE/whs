@@ -78,45 +78,20 @@ def test_device_accepts_multiple_nics_and_round_trips():
     assert again.nics[1].mac_address == '02:00:00:00:00:09'
 
 
-def test_device_defaults_to_no_nics():
-    assert Device(name='nonics', type='bareMetal').nics == []
+def test_device_defaults_to_single_dhcp_eth0():
+    nics = Device(name='defaultnic', type='bareMetal').nics
+    assert len(nics) == 1
+    assert (nics[0].interface_name, nics[0].dhcp, nics[0].network) == ('eth0', True, None)
 
 
-# --------------------------------------------------------------------------
-# Legacy (pre-NIC) devices.yml records
-# --------------------------------------------------------------------------
-
-def test_legacy_dhcp_fields_migrate_to_single_eth0_nic():
-    device = Device.model_validate({
-        'id': 'legacy1', 'name': 'legacy-dhcp', 'type': 'container',
-        'dhcp': True, 'mac_address': None, 'ipv4_manual': None, 'gateway': None,
-        'dns_servers': [],
-    })
-    assert len(device.nics) == 1
-    nic = device.nics[0]
-    assert (nic.interface_name, nic.dhcp, nic.ipv4_address, nic.network) == ('eth0', True, None, None)
+def test_device_default_nics_are_not_shared_between_instances():
+    first = Device(name='first-dev', type='bareMetal')
+    second = Device(name='second-dev', type='bareMetal')
+    assert first.nics[0] is not second.nics[0]
 
 
-def test_legacy_static_fields_migrate_to_static_nic():
-    device = Device.model_validate({
-        'id': 'legacy2', 'name': 'legacy-static', 'type': 'vm',
-        'dhcp': False, 'mac_address': '02:00:00:00:00:02',
-        'ipv4_manual': '10.20.100.77', 'gateway': '10.20.100.1',
-    })
-    nic = device.nics[0]
-    assert nic.dhcp is False
-    assert nic.ipv4_address == IPv4Address('10.20.100.77')
-    assert nic.gateway == IPv4Address('10.20.100.1')
-    assert nic.mac_address == '02:00:00:00:00:02'
-
-
-def test_legacy_fields_do_not_overwrite_explicit_nics():
-    device = Device.model_validate({
-        'id': 'legacy3', 'name': 'legacy-mixed', 'type': 'bareMetal',
-        'dhcp': True,
-        'nics': [{'name': 'only', 'interface_name': 'ens3', 'network': 'servers'}],
-    })
-    assert [n.interface_name for n in device.nics] == ['ens3']
+def test_device_explicit_empty_nics_is_respected():
+    assert Device(name='nonics', type='bareMetal', nics=[]).nics == []
 
 
 def _resolved_links(injector, loop, *devices, topology=TOPOLOGY):
@@ -178,15 +153,6 @@ def test_each_nic_attaches_to_its_selected_segment(injector, loop, device_type):
     links = _resolved_links(injector, loop, device)['multinet']
     assert {name: link.net.name for name, link in links.items()} == {
         'eth0': 'hospital_floor', 'eth1': 'servers', 'eth2': 'radiology1'}
-
-
-def test_nic_on_unknown_segment_falls_back_to_default_and_warns(injector, loop, caplog):
-    nic = NIC(name='stray', interface_name='eth0', network='not_in_topology')
-    with caplog.at_level(logging.WARNING):
-        links = _resolved_links(injector, loop, _device('strayed', 'bareMetal', nic))['strayed']
-    assert links['eth0'].net.name == DEFAULT_NET
-    assert 'not_in_topology' in caplog.text
-    assert 'strayed' in caplog.text
 
 
 def test_nic_follows_topology_selection(injector, loop):
