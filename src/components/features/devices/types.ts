@@ -29,6 +29,29 @@ export const DEVICE_ARCHITECTURE_TYPE_TO_DISPLAY_TEXT = {
   [DeviceArchitectureType.native]: "Native",
 };
 
+export const nicSchema = z
+  .object({
+    name: z.string().min(3).max(20),
+    description: z.string(),
+    interface_name: z.string().regex(/^[a-z][a-z0-9]{0,14}$/),
+    dhcp: z.boolean(),
+    mac_address: z
+      .string()
+      .regex(/^([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$/)
+      .nullish(),
+    ipv4_address: z.string().nullish(),
+    gateway: z.string().nullish(),
+    network: z.string().nullish(),
+  })
+  .superRefine((n, ctx) => {
+    if (!n.dhcp && !n.ipv4_address)
+      ctx.addIssue({
+        code: "custom",
+        path: ["ipv4_address"],
+        message: "Required for static addressing",
+      });
+  });
+
 export const deviceInputSchema = z
   .object({
     enabled_for_deployment: z.boolean(),
@@ -44,10 +67,7 @@ export const deviceInputSchema = z
     display: z.boolean(),
     vm_image_id: z.string().nullish(),
     container_image_id: z.string().nullish(),
-    dhcp: z.boolean(),
-    mac_address: z.string().optional(),
-    ipv4_manual: z.string().optional(),
-    gateway: z.string().optional(),
+    nics: z.array(nicSchema),
     dns_servers: z.array(z.string()),
   })
   .superRefine((device, ctx) => {
@@ -80,21 +100,15 @@ export const deviceOutputSchema = z.object({
   vm_image: z.object(Image).nullish(),
   container_image_id: z.string().nullish(),
   container_image: z.object(Image).nullish(),
-  dhcp: z.boolean(),
-  mac_address: z.string().optional(),
-  ipv4_manual: z.string().optional(),
-  gateway: z.string().optional(),
+  nics: z.array(nicSchema),
   dns_servers: z.array(z.string()),
 });
 
 export const devicesSchema = z.array(deviceInputSchema);
-
 export const createDeviceSchema = z.object({});
-
 export const updateDeviceSettingsSchema = z.object({});
-
 export const typologyResponseSchema = z.object({});
 
+export type NIC = z.infer<typeof nicSchema>;
 export type DeviceFormValues = z.infer<typeof deviceInputSchema>;
-
 export type Device = z.infer<typeof deviceOutputSchema>;
