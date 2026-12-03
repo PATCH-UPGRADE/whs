@@ -49,10 +49,7 @@ def build_net_config(device, networks):
                         dns_servers=tuple(str(s) for s in device.dns_servers) or None,
                     )
                 if nic.network and nic.network not in networks:
-                    print(
-                        f"Device '%s' NIC '%s' references network '%s' which is not in "
-                        "topology networks %s; falling back to 'default_network'.",
-                        device.name, nic.name, nic.network, sorted(networks))
+                    print(f"Device '{device.name}' NIC '{nic.name}' references network '{nic.network}' which is not in topology networks '{networks}'")
                 segment = nic.network if nic.network in networks else 'default_network'
                 self.add(
                     nic.interface_name,
