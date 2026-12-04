@@ -88,6 +88,7 @@ export class Device extends PersistentSynchronizable {
   // Relationships created by relationship() below
   declare vm_image: VmImage | undefined;
   declare container_image: ContainerImage | undefined;
+  nics: ({ name?: string | undefined; description?: string | undefined; interface_name?: string | undefined; dhcp?: boolean | undefined; mac_address?: string | undefined; ipv4_address?: string | undefined; gateway?: string | undefined; network?: string | undefined; } | undefined)[] | undefined;
 }
 
 // ============================================================================

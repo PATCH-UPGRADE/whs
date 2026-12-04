@@ -227,10 +227,7 @@ export const columns: ColumnDef<Device>[] = [
           vm_image_id: data.vm_image_id,
           container_image_id:
             data.container_image?.name ?? data.container_image_id,
-          dhcp: data.dhcp,
-          mac_address: data.mac_address ?? undefined,
-          ipv4_manual: data.ipv4_manual ?? undefined,
-          gateway: data.gateway ?? undefined,
+          nics: data.nics,
           dns_servers: data.dns_servers,
         },
       });

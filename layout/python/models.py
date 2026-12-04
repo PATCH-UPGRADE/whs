@@ -1,5 +1,6 @@
 from __future__ import annotations # At least until python3.14
 from functools import wraps
+from ipaddress import IPv4Address
 from typing import Any, Callable, Literal, Optional, ClassVar, TypeVar
 from pydantic import  ConfigDict, Field, IPvAnyAddress, model_serializer, model_validator, BaseModel
 from pathlib import Path
@@ -296,6 +297,8 @@ __all__ = [
     'VmImage',
     'ContainerImage',
     'Device',
+    'DeviceWithImage',
+    'NIC',
     'Pcap',
     'GlobalSettings',
     'ModelStore',
@@ -393,6 +396,47 @@ class ContainerImage(IdentifiedModel):
     description: str = Field(description='Description or tags', default='')
     version: str = Field(description='Version name or number or both', default='', max_length=24)
 
+
+class NIC(BaseModel):
+    model_config = default_model_config
+
+    name: str = Field(description='Given name for the Network Interface Card', min_length=3, max_length=20)
+    description: str = Field(description='Description or tags', default='')
+
+    dhcp: bool = Field(description='Leave True to use DHCP. If a static is desired, set this to False and set ipv4_address, gateway, and device.dns_servers.', default=True)
+    interface_name: str = Field(pattern=r'^[a-z][a-z0-9]{0,14}$')
+    mac_address: Optional[str] = Field(default=None, pattern=r'^([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$')
+    ipv4_address: Optional[IPv4Address] = Field(description='Static IP address', default=None)
+    gateway: Optional[IPv4Address] = Field(description='Default gateway', default=None)
+
+    network: Optional[str] = Field(
+        default=None,
+        description=(
+            'Name of the network segment this NIC attaches to, as listed under '
+            '"networks" for the current topology in topology.yml. '
+            "If unset, the topology's default network is used."
+        ),
+    )
+
+    @model_validator(mode='after')
+    def check_addressing(self):
+        if self.dhcp:
+            if self.ipv4_address is not None or self.gateway is not None:
+                raise ValueError(
+                    'ipv4_address and gateway are only used when dhcp is False; '
+                    'clear them or set dhcp to False')
+        else:
+            if self.ipv4_address is None:
+                raise ValueError('ipv4_address is required when dhcp is False')
+
+        if self.gateway is not None and self.ipv4_address is None:
+            raise ValueError('gateway requires ipv4_address')
+
+        return self
+
+def _default_nic():
+    return [NIC(name='eth0', description='Default eth0 NIC', interface_name='eth0')]
+
 class Device(IdentifiedModel):
     model_config = default_model_config
     id: str = Field(default_factory=lambda: uuid4().hex)
@@ -414,10 +458,7 @@ class Device(IdentifiedModel):
     vm_image_id: Optional[str] = Field(description='The id of an existing VM image', default=None)
     container_image_id: Optional[str] = Field(description='The id of an existing container image. Alternatively, specifying an image:tag or image URI will create the image for you.', default=None)
 
-    dhcp: bool = Field(description='Leave True to use DHCP. If a static is desired, set this to False and set ipv4_manual, gateway, and dns_servers.', default=True)
-    mac_address: Optional[str] = Field(description='Hardware MAC address', default=None, pattern=r"^([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$")
-    ipv4_manual: Optional[IPvAnyAddress] = Field(description='Static IP address', default=None)
-    gateway: Optional[IPvAnyAddress] = Field(description='Default gateway', default=None)
+    nics: list[NIC] = Field(default_factory=_default_nic, description='Network interface card. Defaults to one DHCP NIC (eth0) on the default network when omitted. Pass an empty list for a device with no network.')
     dns_servers: list[IPvAnyAddress] = Field(default_factory=list)
 
     @model_serializer(mode='wrap')
@@ -451,6 +492,76 @@ class Device(IdentifiedModel):
         if 'container_image' in data:
             data['container_image_id'] = store.resolve_image(device_type='container', image=data['container_image']).id
             del data['container_image']
+        return data
+
+    @model_validator(mode='after')
+    def enforce_unique_nic_fields(self):
+        names = [nic.interface_name for nic in self.nics]
+        mac_addresses = [nic.mac_address.lower() for nic in self.nics if nic.mac_address]
+
+        name_dupes = sorted({n for n in names if names.count(n) > 1})
+        mac_dupes = sorted({m for m in mac_addresses if mac_addresses.count(m) > 1})
+
+        if name_dupes:
+            raise ValueError(f"Device '{self.name}' has duplicate NIC interface names: {name_dupes}")
+        if mac_dupes:
+            raise ValueError(f"Device '{self.name}' has duplicate NIC mac addresses: {mac_dupes}")
+
+        return self
+
+    @model_validator(mode='before')
+    @classmethod
+    def migrate_legacy_networking(cls, obj):
+        '''
+        Move the pre-NIC networking fields into an ``eth0`` NIC.
+        The old ``dhcp`` field was ignored at deployment time, so a static
+        address wins over its value.
+        '''
+        if not isinstance(obj, dict):
+            return obj
+
+        data = dict(obj)
+        legacy = {k: data.pop(k) for k in ('dhcp', 'mac_address', 'ipv4_manual', 'gateway') if k in data}
+
+        if not legacy:
+            return data
+
+        mac = legacy.get('mac_address') or None
+        address = legacy.get('ipv4_manual') or None
+        gateway = legacy.get('gateway') or None
+
+        if 'nics' in data:
+            if mac or address or gateway:
+                raise ValueError('Specify either nics or the legacy mac_address/ipv4_manual/gateway fields, not both')
+            return data
+
+        ipv4 = {'ipv4_manual': None, 'gateway': None}
+
+        for field, value in (('ipv4_manual', address), ('gateway', gateway)):
+            if value:
+                try:
+                    ipv4[field] = IPv4Address(str(value).strip())
+                except ValueError:
+                    print(f"Device '{data.get('name')}': dropping legacy {field} {value}; not an IPv4 address")
+
+        address, gateway = ipv4['ipv4_manual'], ipv4['gateway']
+
+        if gateway and not address:
+            print(f"Device '{data.get('name')}': dropping legacy gateway {gateway}; it requires a static address")
+            gateway = None
+
+        data['nics'] = [
+            dict(
+                name='eth0',
+                description='Default eth0 NIC',
+                interface_name='eth0',
+                mac_address=mac,
+                dhcp=address is None,
+                ipv4_address=address,
+                gateway=gateway,
+            )
+        ]
+
         return data
 
 # Frontend will basically always want the device with image so this is the intermediate class to faciliate that
