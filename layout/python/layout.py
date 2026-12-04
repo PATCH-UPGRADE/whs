@@ -9,6 +9,7 @@ from carthage.systemd import SystemdNetworkModelMixin
 from carthage.modeling import NetworkConfigModel, injector_access
 from carthage.dependency_injection import inject, InjectionKey
 from carthage_base import *
+from .container_routes import ContainerRoutesMixin
 from .models import ModelStore, VmImage
 from .topology import build_routers, current_topology, load_topologies, load_topology
 
@@ -79,8 +80,13 @@ async def build_layout(model_store, ainjector, *, load_model_store=True) -> Cart
     model_store.validate_references()
 
     devices = model_store.devices.values()
-    include_device_names = [d.name for d in devices if d.enabled_for_deployment]
-    exclude_device_names = [d.name for d in devices if not d.enabled_for_deployment]
+    include_device_names = [d.name for d in devices if d.enabled_for_deployment and d.nics]
+    exclude_device_names = [d.name for d in devices if not (d.enabled_for_deployment and d.nics)]
+
+    for d in devices:
+        if d.enabled_for_deployment and not d.nics:
+            print(f"Device '{d.name}' has no NICs and will not be deployed")
+    
     os.environ['CARTHAGE_DEPLOY_INCLUDE'] = ' '.join(include_device_names)
     os.environ['CARTHAGE_DEPLOY_EXCLUDE'] = ' '.join(exclude_device_names)
 
@@ -160,6 +166,8 @@ async def build_layout(model_store, ainjector, *, load_model_store=True) -> Cart
 
             @dynamic_name(device.name)
             class whs_container(MachineModel):
+                machine_mixins = (ContainerRoutesMixin,)
+
                 device_model = device
                 add_provider(machine_implementation_key, dependency_quote(PodmanContainer))
                 add_provider(oci_container_image, container_image)

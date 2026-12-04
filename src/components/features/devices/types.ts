@@ -67,7 +67,7 @@ export const deviceInputSchema = z
     display: z.boolean(),
     vm_image_id: z.string().nullish(),
     container_image_id: z.string().nullish(),
-    nics: z.array(nicSchema),
+    nics: z.array(nicSchema).nonempty(),
     dns_servers: z.array(z.string()),
   })
   .superRefine((device, ctx) => {
@@ -100,7 +100,7 @@ export const deviceOutputSchema = z.object({
   vm_image: z.object(Image).nullish(),
   container_image_id: z.string().nullish(),
   container_image: z.object(Image).nullish(),
-  nics: z.array(nicSchema),
+  nics: z.array(nicSchema).nonempty(),
   dns_servers: z.array(z.string()),
 });
 

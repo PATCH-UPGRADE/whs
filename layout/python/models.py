@@ -509,6 +509,61 @@ class Device(IdentifiedModel):
 
         return self
 
+    @model_validator(mode='before')
+    @classmethod
+    def migrate_legacy_networking(cls, obj):
+        '''
+        Move the pre-NIC networking fields into an ``eth0`` NIC.
+        The old ``dhcp`` field was ignored at deployment time, so a static
+        address wins over its value.
+        '''
+        if not isinstance(obj, dict):
+            return obj
+
+        data = dict(obj)
+        legacy = {k: data.pop(k) for k in ('dhcp', 'mac_address', 'ipv4_manual', 'gateway') if k in data}
+
+        if not legacy:
+            return data
+
+        mac = legacy.get('mac_address') or None
+        address = legacy.get('ipv4_manual') or None
+        gateway = legacy.get('gateway') or None
+
+        if 'nics' in data:
+            if mac or address or gateway:
+                raise ValueError('Specify either nics or the legacy mac_address/ipv4_manual/gateway fields, not both')
+            return data
+
+        ipv4 = {'ipv4_manual': None, 'gateway': None}
+
+        for field, value in (('ipv4_manual', address), ('gateway', gateway)):
+            if value:
+                try:
+                    ipv4[field] = IPv4Address(str(value).strip())
+                except ValueError:
+                    print(f"Device '{data.get('name')}': dropping legacy {field} {value}; not an IPv4 address")
+
+        address, gateway = ipv4['ipv4_manual'], ipv4['gateway']
+
+        if gateway and not address:
+            print(f"Device '{data.get('name')}': dropping legacy gateway {gateway}; it requires a static address")
+            gateway = None
+
+        data['nics'] = [
+            dict(
+                name='eth0',
+                description='Default eth0 NIC',
+                interface_name='eth0',
+                mac_address=mac,
+                dhcp=address is None,
+                ipv4_address=address,
+                gateway=gateway,
+            )
+        ]
+
+        return data
+
 # Frontend will basically always want the device with image so this is the intermediate class to faciliate that
 class DeviceWithImage(Device):
     model_config = default_model_config

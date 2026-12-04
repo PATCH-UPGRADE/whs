@@ -18,3 +18,9 @@ export const setCurrentTopology = (newName: string) =>
     method: "PUT",
     body: `{ "payload": ${newName} }`,
   });
+
+  export const getCurrentTopologyNetworks = () =>
+  carthageFetcher<{ default_network: string | null; networks: string[] }>(
+    "/current_topology/networks",
+  );
+  

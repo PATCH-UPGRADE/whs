@@ -1,4 +1,5 @@
 import dataclasses
+import os
 from types import SimpleNamespace
 import logging
 from ipaddress import IPv4Address
@@ -231,3 +232,10 @@ def test_nics_on_different_devices_may_share_interface_names(injector, loop):
                             _device('shared-a', 'bareMetal', nic),
                             _device('shared-b', 'bareMetal', nic))
     assert set(links['shared-a']) == set(links['shared-b']) == {'eth0'}
+
+def test_devices_without_nics_are_not_deployed(injector, loop):
+    _resolved_links(injector, loop, _device('nonet', 'container'),
+                    _device('hasnet', 'container', NIC(name='eth0', interface_name='eth0')))
+    assert 'nonet' in os.environ['CARTHAGE_DEPLOY_EXCLUDE'].split()
+    assert 'nonet' not in os.environ['CARTHAGE_DEPLOY_INCLUDE'].split()
+    assert 'hasnet' in os.environ['CARTHAGE_DEPLOY_INCLUDE'].split()

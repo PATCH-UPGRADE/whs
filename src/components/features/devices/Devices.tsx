@@ -61,6 +61,7 @@ import {
   DiskControllerType,
   deviceInputSchema,
 } from "./types";
+import { getCurrentTopologyNetworks } from "../topologies/hooks";
 
 const allDeviceArchitectureTypes = Object.values(DeviceArchitectureType);
 
@@ -85,6 +86,12 @@ export const DeviceCreateUpdateModal = ({
   } = useQuery({
     queryKey: ["images"],
     queryFn: getImages,
+  });
+
+  const { data: topology } = useQuery({
+    queryKey: ["current-topology-networks"],
+    queryFn: getCurrentTopologyNetworks,
+    enabled: open,
   });
 
   const onSubmit = (values: DeviceFormValues) => {
@@ -606,6 +613,56 @@ export const DeviceCreateUpdateModal = ({
                           <FormControl>
                             <Input placeholder="e.g. eth0" {...field} />
                           </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+
+                    {/* Network */}
+                    <FormField
+                      control={form.control}
+                      name={`nics.${index}.network`}
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Network</FormLabel>
+                          <Select
+                            value={field.value ?? "__default__"}
+                            onValueChange={(value) => {
+                              // Radix can emit "" while options are loading
+                              if (value)
+                                field.onChange(
+                                  value === "__default__" ? null : value,
+                                );
+                            }}
+                          >
+                            <FormControl>
+                              <SelectTrigger className="w-full">
+                                <SelectValue placeholder="Select Network" />
+                              </SelectTrigger>
+                            </FormControl>
+                            <SelectContent>
+                              <SelectGroup>
+                                <SelectItem value="__default__">
+                                  Topology default
+                                  {topology?.default_network
+                                    ? ` (${topology.default_network})`
+                                    : ""}
+                                </SelectItem>
+                                {topology?.networks.map((network) => (
+                                  <SelectItem key={network} value={network}>
+                                    {network}
+                                  </SelectItem>
+                                ))}
+                                {/* Keep a saved network from another topology */}
+                                {field.value &&
+                                  !topology?.networks.includes(field.value) && (
+                                    <SelectItem value={field.value}>
+                                      {field.value} (not in current topology)
+                                    </SelectItem>
+                                  )}
+                              </SelectGroup>
+                            </SelectContent>
+                          </Select>
                           <FormMessage />
                         </FormItem>
                       )}
