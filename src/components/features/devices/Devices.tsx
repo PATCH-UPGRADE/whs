@@ -9,7 +9,12 @@ import {
 import { useEntangledList } from "entanglement-react";
 import { Plus, PlusIcon, SlashIcon, Trash2 } from "lucide-react";
 import { useState } from "react";
-import { type UseFormReturn, useFieldArray, useForm, useWatch } from "react-hook-form";
+import {
+  type UseFormReturn,
+  useFieldArray,
+  useForm,
+  useWatch,
+} from "react-hook-form";
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -50,6 +55,7 @@ import {
 } from "@/components/ui/select";
 import { Device } from "@/models";
 import { getImages } from "../images/hooks";
+import { getCurrentTopologyNetworks } from "../topologies/hooks";
 import { columns } from "./columns";
 import { useCreateDevice } from "./hooks";
 import {
@@ -61,7 +67,6 @@ import {
   DiskControllerType,
   deviceInputSchema,
 } from "./types";
-import { getCurrentTopologyNetworks } from "../topologies/hooks";
 
 const allDeviceArchitectureTypes = Object.values(DeviceArchitectureType);
 
@@ -550,25 +555,33 @@ export const DeviceCreateUpdateModal = ({
                       Network Interfaces (NICs)
                     </FormLabel>
                     <FormDescription>
-                      Configure zero or more network interfaces for this device.
+                      Configure network interfaces for this device.
                     </FormDescription>
                   </div>
                   <Button
                     type="button"
                     variant="outline"
                     size="sm"
-                    onClick={() =>
+                    onClick={() => {
+                      // First ethN not already used as an interface name or NIC name
+                      const used = new Set(
+                        form
+                          .getValues("nics")
+                          .flatMap((nic) => [nic.interface_name, nic.name]),
+                      );
+                      let n = 0;
+                      while (used.has(`eth${n}`)) n++;
                       append({
-                        name: `eth${fields.length}`,
+                        name: `eth${n}`,
                         description: "",
-                        interface_name: `eth${fields.length}`,
+                        interface_name: `eth${n}`,
                         dhcp: true,
                         mac_address: undefined,
                         ipv4_address: undefined,
                         gateway: undefined,
                         network: undefined,
-                      })
-                    }
+                      });
+                    }}
                   >
                     <Plus className="mr-2 h-4 w-4" />
                     Add NIC
