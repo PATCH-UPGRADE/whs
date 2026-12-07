@@ -162,9 +162,26 @@ def test_nic_follows_topology_selection(injector, loop):
     in_hospital = _resolved_links(injector, loop, _device('topo', 'bareMetal', nic))['topo']
     assert in_hospital['eth0'].net.name == 'servers'
 
-    in_flat = _resolved_links(injector, loop, _device('topo', 'bareMetal', nic),
-                              topology='Flat /24')['topo']
-    assert in_flat['eth0'].net.name == 'whs_lab'  # 'servers' is not in Flat /24
+
+def test_device_with_unknown_network_is_not_deployed(injector, loop):
+    bad = _device('badnet', 'bareMetal', NIC(name='eth0', interface_name='eth0', network='servers'))
+    good = _device('goodnet', 'bareMetal', NIC(name='eth0', interface_name='eth0'))
+    links = _resolved_links(injector, loop, bad, good, topology='Flat /24')
+    assert 'badnet' in os.environ['CARTHAGE_DEPLOY_EXCLUDE'].split()
+    assert 'goodnet' in os.environ['CARTHAGE_DEPLOY_INCLUDE'].split()
+    assert 'eth0' not in links['badnet']
+
+
+def test_secondary_dhcp_nic_has_no_default_route_and_keeps_dns(injector, loop):
+    device = Device(
+        name='dhcptwo', type='bareMetal', dns_servers=['10.20.100.250'],
+        nics=[NIC(name='one', interface_name='eth0'),
+              NIC(name='two', interface_name='eth1', network='servers')])
+    links = _resolved_links(injector, loop, device)['dhcptwo']
+    assert links['eth0'].merged_v4_config.gateway == IPv4Address('10.20.100.1')
+    assert links['eth1'].merged_v4_config.gateway is False
+    assert links['eth1'].merged_v4_config.dhcp is True
+    assert [str(s) for s in links['eth1'].merged_v4_config.dns_servers] == ['10.20.100.250']
 
 
 def test_dhcp_nic_inherits_segment_addressing(injector, loop):

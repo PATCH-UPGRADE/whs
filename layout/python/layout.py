@@ -39,25 +39,21 @@ def build_net_config(device, networks):
         def __init__(self, **kwargs):
             super().__init__(**kwargs)
             for i, nic in enumerate(device.nics):
-                extra = {}
-                # Static addressing only when the NIC opts out of DHCP and has an address.
-                if not nic.dhcp and nic.ipv4_address:
-                    extra['v4_config'] = V4Config(
-                        address=str(nic.ipv4_address),
-                        dhcp=False,
+                if nic.network and nic.network not in networks:
+                    continue  # device is excluded from deployment
+                static = not nic.dhcp and nic.ipv4_address
+                self.add(
+                    nic.interface_name,
+                    net=InjectionKey(nic.network or 'default_network'),
+                    mac=nic.mac_address or persistent_random_mac,
+                    dns_name=fqdn if i == 0 else '',
+                    v4_config=V4Config(
+                        dhcp=not static,
+                        address=str(nic.ipv4_address) if static else None,
                         # None inherits the segment's gateway; False = no default route
                         gateway=str(nic.gateway) if nic.gateway else (None if i == 0 else False),
                         dns_servers=tuple(str(s) for s in device.dns_servers) or None,
-                    )
-                if nic.network and nic.network not in networks:
-                    print(f"Device '{device.name}' NIC '{nic.name}' references network '{nic.network}' which is not in topology networks '{networks}'")
-                segment = nic.network if nic.network in networks else 'default_network'
-                self.add(
-                    nic.interface_name,
-                    net=InjectionKey(segment),
-                    mac=nic.mac_address or persistent_random_mac,
-                    dns_name=fqdn if i == 0 else '',
-                    **extra,
+                    ),
                 )
 
     return net_config
@@ -79,13 +75,22 @@ async def build_layout(model_store, ainjector, *, load_model_store=True) -> Cart
     served_network_keys = tuple(InjectionKey(name) for name in topology['networks'])
     model_store.validate_references()
 
-    devices = model_store.devices.values()
-    include_device_names = [d.name for d in devices if d.enabled_for_deployment and d.nics]
-    exclude_device_names = [d.name for d in devices if not (d.enabled_for_deployment and d.nics)]
-
-    for d in devices:
-        if d.enabled_for_deployment and not d.nics:
+    def deployable(d):
+        if not d.enabled_for_deployment:
+            return False
+        if not d.nics:
             print(f"Device '{d.name}' has no NICs and will not be deployed")
+            return False
+        for nic in d.nics:
+            if nic.network and nic.network not in topology['networks']:
+                print(f"Device '{d.name}' NIC '{nic.interface_name}' references network "
+                      f"'{nic.network}', which is not in the current topology; it will not be deployed")
+                return False
+        return True
+
+    devices = model_store.devices.values()
+    include_device_names = [d.name for d in devices if deployable(d)]
+    exclude_device_names = [d.name for d in devices if d.name not in include_device_names]
     
     os.environ['CARTHAGE_DEPLOY_INCLUDE'] = ' '.join(include_device_names)
     os.environ['CARTHAGE_DEPLOY_EXCLUDE'] = ' '.join(exclude_device_names)
