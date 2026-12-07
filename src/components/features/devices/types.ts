@@ -39,9 +39,9 @@ export const nicSchema = z
       .string()
       .regex(/^([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$/)
       .nullish(),
-    ipv4_address: z.string().nullish(),
+    ipv4_address: z.ipv4().nullish(),
     gateway: z.ipv4().nullish(),
-    network: z.ipv4().nullish(),
+    network: z.string().nullish(),
   })
   .superRefine((n, ctx) => {
     if (n.dhcp) {

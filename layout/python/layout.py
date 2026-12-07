@@ -26,12 +26,13 @@ class AlreadyRunningMachine(Machine):
         self.running = True
 
 def build_net_config(device, networks):
-    '''Build a NetworkConfigModel with one link per NIC of *device*.
+    '''
+    Build a NetworkConfigModel with one link per NIC of *device*.
 
     *networks* is the current topology's ``networks`` mapping.  A NIC whose
     ``network`` is unset is attached to ``default_network``.  A NIC whose
-    ``network`` names a segment missing from the current topology is also
-    attached to ``default_network``, and a warning is logged.
+    ``network`` names a segment missing from the current topology gets no
+    link and ``build_layout`` will exclude that device
     '''
     fqdn = device.name if '.' in device.name else f'{device.name}.whs.local'
 

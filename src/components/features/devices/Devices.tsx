@@ -555,7 +555,8 @@ export const DeviceCreateUpdateModal = ({
                       Network Interfaces (NICs)
                     </FormLabel>
                     <FormDescription>
-                      Configure network interfaces for this device.
+                      The first interface is primary: which by default gets the device's DNS
+                      name and default route.
                     </FormDescription>
                   </div>
                   <Button
@@ -590,7 +591,7 @@ export const DeviceCreateUpdateModal = ({
 
                 {fields.length === 0 && (
                   <p className="text-sm text-muted-foreground italic border rounded-md p-4 text-center">
-                    No network interfaces configured. Click "Add NIC" to create
+                    No network interfaces configured and will not be accepted. Click "Add NIC" to create
                     one.
                   </p>
                 )}
@@ -603,6 +604,7 @@ export const DeviceCreateUpdateModal = ({
                     <div className="flex items-center justify-between border-b pb-2">
                       <span className="font-medium text-sm">
                         Interface #{index + 1}
+                        {index === 0 && " (Primary)"}
                       </span>
                       <Button
                         type="button"
@@ -615,6 +617,24 @@ export const DeviceCreateUpdateModal = ({
                         Remove
                       </Button>
                     </div>
+
+                    {/* Name */}
+                    <FormField
+                      control={form.control}
+                      name={`nics.${index}.name`}
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Name</FormLabel>
+                          <FormDescription>
+                            A label for your own reference.
+                          </FormDescription>
+                          <FormControl>
+                            <Input placeholder="e.g. uplink" {...field} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
 
                     {/* Interface Name */}
                     <FormField
@@ -681,20 +701,19 @@ export const DeviceCreateUpdateModal = ({
                       )}
                     />
 
-                    {/* DHCP Toggle (Assuming you use a Switch or Checkbox) */}
+                    {/* DHCP Toggle */}
                     <FormField
                       control={form.control}
                       name={`nics.${index}.dhcp`}
                       render={({ field }) => (
                         <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3">
                           <div className="space-y-0.5">
-                            <FormLabel>Use DHCP</FormLabel>
+                            <FormLabel>DHCP</FormLabel>
                             <FormDescription>
-                              Automatically assign IP address via DHCP
+                              Turn off to disable automatic addressing and set an IP address manually
                             </FormDescription>
                           </div>
                           <FormControl>
-                            {/* Replace with your Switch or Checkbox component */}
                             <input
                               type="checkbox"
                               checked={field.value}
@@ -726,7 +745,7 @@ export const DeviceCreateUpdateModal = ({
                                 field.onChange(
                                   e.target.value !== ""
                                     ? e.target.value
-                                    : undefined,
+                                    : null,
                                 )
                               }
                             />
@@ -744,7 +763,7 @@ export const DeviceCreateUpdateModal = ({
                         <FormItem>
                           <FormLabel>IPv4 Address</FormLabel>
                           <FormDescription>
-                            Enter a static IPv4 address when DHCP is disabled.
+                            Required if DHCP is disabled.
                           </FormDescription>
                           <FormControl>
                             <Input
@@ -756,7 +775,7 @@ export const DeviceCreateUpdateModal = ({
                                 field.onChange(
                                   e.target.value !== ""
                                     ? e.target.value
-                                    : undefined,
+                                    : null,
                                 )
                               }
                             />
@@ -774,8 +793,7 @@ export const DeviceCreateUpdateModal = ({
                         <FormItem>
                           <FormLabel>Default Gateway</FormLabel>
                           <FormDescription>
-                            Enter the default gateway for a statically addressed
-                            device.
+                            Optional. Used for manual addressing.
                           </FormDescription>
                           <FormControl>
                             <Input
@@ -787,7 +805,7 @@ export const DeviceCreateUpdateModal = ({
                                 field.onChange(
                                   e.target.value !== ""
                                     ? e.target.value
-                                    : undefined,
+                                    : null,
                                 )
                               }
                             />
