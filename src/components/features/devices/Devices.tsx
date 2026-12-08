@@ -555,8 +555,8 @@ export const DeviceCreateUpdateModal = ({
                       Network Interfaces (NICs)
                     </FormLabel>
                     <FormDescription>
-                      The first interface is primary: which by default gets the device's DNS
-                      name and default route.
+                      The first interface is primary: which by default gets the
+                      device's DNS name and default route.
                     </FormDescription>
                   </div>
                   <Button
@@ -568,14 +568,13 @@ export const DeviceCreateUpdateModal = ({
                       const used = new Set(
                         form
                           .getValues("nics")
-                          .flatMap((nic) => [nic.interface_name, nic.name]),
+                          .flatMap((nic) => [nic.interface_name]),
                       );
                       let n = 0;
                       while (used.has(`eth${n}`)) n++;
                       append({
-                        name: `eth${n}`,
-                        description: "",
                         interface_name: `eth${n}`,
+                        description: "",
                         dhcp: true,
                         mac_address: undefined,
                         ipv4_address: undefined,
@@ -591,8 +590,8 @@ export const DeviceCreateUpdateModal = ({
 
                 {fields.length === 0 && (
                   <p className="text-sm text-muted-foreground italic border rounded-md p-4 text-center">
-                    No network interfaces configured and will not be accepted. Click "Add NIC" to create
-                    one.
+                    No network interfaces configured and will not be accepted.
+                    Click "Add NIC" to create one.
                   </p>
                 )}
 
@@ -617,24 +616,6 @@ export const DeviceCreateUpdateModal = ({
                         Remove
                       </Button>
                     </div>
-
-                    {/* Name */}
-                    <FormField
-                      control={form.control}
-                      name={`nics.${index}.name`}
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>Name</FormLabel>
-                          <FormDescription>
-                            A label for your own reference.
-                          </FormDescription>
-                          <FormControl>
-                            <Input placeholder="e.g. uplink" {...field} />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
 
                     {/* Interface Name */}
                     <FormField
@@ -710,7 +691,8 @@ export const DeviceCreateUpdateModal = ({
                           <div className="space-y-0.5">
                             <FormLabel>DHCP</FormLabel>
                             <FormDescription>
-                              Turn off to disable automatic addressing and set an IP address manually
+                              Turn off to disable automatic addressing and set
+                              an IP address manually
                             </FormDescription>
                           </div>
                           <FormControl>
@@ -743,9 +725,7 @@ export const DeviceCreateUpdateModal = ({
                               value={field.value ?? ""}
                               onChange={(e) =>
                                 field.onChange(
-                                  e.target.value !== ""
-                                    ? e.target.value
-                                    : null,
+                                  e.target.value !== "" ? e.target.value : null,
                                 )
                               }
                             />
@@ -773,9 +753,7 @@ export const DeviceCreateUpdateModal = ({
                               value={field.value ?? ""}
                               onChange={(e) =>
                                 field.onChange(
-                                  e.target.value !== ""
-                                    ? e.target.value
-                                    : null,
+                                  e.target.value !== "" ? e.target.value : null,
                                 )
                               }
                             />
@@ -803,9 +781,7 @@ export const DeviceCreateUpdateModal = ({
                               value={field.value ?? ""}
                               onChange={(e) =>
                                 field.onChange(
-                                  e.target.value !== ""
-                                    ? e.target.value
-                                    : null,
+                                  e.target.value !== "" ? e.target.value : null,
                                 )
                               }
                             />
@@ -858,7 +834,6 @@ export const DevicesContainer = () => {
       container_image_id: null,
       nics: [
         {
-          name: "eth0",
           description: "",
           interface_name: "eth0",
           dhcp: true,

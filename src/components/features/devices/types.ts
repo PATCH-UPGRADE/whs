@@ -31,9 +31,8 @@ export const DEVICE_ARCHITECTURE_TYPE_TO_DISPLAY_TEXT = {
 
 export const nicSchema = z
   .object({
-    name: z.string().min(3).max(20),
-    description: z.string(),
     interface_name: z.string().regex(/^[a-z][a-z0-9]{0,14}$/),
+    description: z.string(),
     dhcp: z.boolean(),
     mac_address: z
       .string()

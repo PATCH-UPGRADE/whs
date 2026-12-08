@@ -54,10 +54,19 @@ def two_nic_device():
         type='container',
         container_image_id=NGINX_IMAGE_ID,
         nics=[
-            NIC(name='eth0', interface_name='eth0', network='hospital_floor',
-                dhcp=False, ipv4_address='10.20.100.220', gateway='10.20.100.254'),
-            NIC(name='eth1', interface_name='eth1', network='servers',
-                dhcp=False, ipv4_address='10.20.107.220'),
+            NIC(
+                interface_name='eth0',
+                network='hospital_floor',
+                dhcp=False,
+                ipv4_address='10.20.100.220',
+                gateway='10.20.100.254'
+            ),
+            NIC(
+                interface_name='eth1',
+                network='servers',
+                dhcp=False,
+                ipv4_address='10.20.107.220'
+            ),
         ])
 
 
