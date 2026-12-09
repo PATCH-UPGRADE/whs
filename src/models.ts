@@ -80,9 +80,6 @@ export class Device extends PersistentSynchronizable {
   display?: boolean;
 
   // Network configuration
-  mac_address: string | null = null;
-  ipv4_manual: string | null = null;
-  gateway: string | null = null;
   dns_servers: string[] = [];
 
   // Relationships created by relationship() below
