@@ -2,7 +2,7 @@ from __future__ import annotations # At least until python3.14
 from functools import wraps
 from ipaddress import IPv4Address
 from typing import Any, Callable, Literal, Optional, ClassVar, TypeVar
-from pydantic import  ConfigDict, Field, IPvAnyAddress, model_serializer, model_validator, BaseModel
+from pydantic import  ConfigDict, Field, IPvAnyAddress, field_serializer, model_serializer, model_validator, BaseModel
 from pathlib import Path
 import yaml
 from uuid import uuid4
@@ -431,6 +431,10 @@ class NIC(BaseModel):
             raise ValueError('gateway requires ipv4_address')
 
         return self
+    
+    @field_serializer('ipv4_address', 'gateway')
+    def serialize_ip(self, value):
+        return None if value is None else str(value)
 
 def _default_nic():
     return [NIC(interface_name='eth0', description='Default eth0 NIC')]
@@ -456,7 +460,7 @@ class Device(IdentifiedModel):
     vm_image_id: Optional[str] = Field(description='The id of an existing VM image', default=None)
     container_image_id: Optional[str] = Field(description='The id of an existing container image. Alternatively, specifying an image:tag or image URI will create the image for you.', default=None)
 
-    nics: list[NIC] = Field(default_factory=_default_nic, description='Network interface card. Defaults to one DHCP NIC (eth0) on the default network when omitted. Pass an empty list for a device with no network.')
+    nics: list[NIC] = Field(default_factory=_default_nic, description='Network interface card. Defaults to one DHCP NIC (eth0) on the default network when omitted.')
     dns_servers: list[IPvAnyAddress] = Field(default_factory=list)
 
     @model_serializer(mode='wrap')
@@ -506,6 +510,10 @@ class Device(IdentifiedModel):
             raise ValueError(f"Device '{self.name}' has duplicate NIC mac addresses: {mac_dupes}")
 
         return self
+
+    @field_serializer('dns_servers')
+    def serialize_dns_servers(self, value):
+        return [str(v) for v in value]
 
 # Frontend will basically always want the device with image so this is the intermediate class to faciliate that
 class DeviceWithImage(Device):

@@ -1,4 +1,5 @@
 import dataclasses
+import json
 import os
 from types import SimpleNamespace
 import logging
@@ -251,3 +252,19 @@ def test_devices_without_nics_are_not_deployed(injector, loop):
     assert 'nonet' in os.environ['CARTHAGE_DEPLOY_EXCLUDE'].split()
     assert 'nonet' not in os.environ['CARTHAGE_DEPLOY_INCLUDE'].split()
     assert 'hasnet' in os.environ['CARTHAGE_DEPLOY_INCLUDE'].split()
+
+def test_device_with_nic_to_sync_is_json_serializable():
+    '''Entanglement JSON-encodes to_sync() output, so IP addresses must be strings.'''
+    device = Device(
+        name='syncdev', type='bareMetal', dns_servers=['10.20.100.250'],
+        nics=[NIC(interface_name='eth0', dhcp=False,
+                  ipv4_address='10.20.100.50', gateway='10.20.100.1'),
+              NIC(interface_name='eth1')])
+
+    synced = json.loads(json.dumps(device.to_sync()))
+
+    assert synced['dns_servers'] == ['10.20.100.250']
+    assert synced['nics'][0]['ipv4_address'] == '10.20.100.50'
+    assert synced['nics'][0]['gateway'] == '10.20.100.1'
+    assert synced['nics'][1]['ipv4_address'] is None
+    assert synced['nics'][1]['gateway'] is None
