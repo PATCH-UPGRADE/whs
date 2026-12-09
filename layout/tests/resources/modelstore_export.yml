@@ -26,10 +26,9 @@ devices:
     display: false
     container_image_id: null
     nics:
-    - name: eth0
+    - interface_name: eth0
       description: ''
       dhcp: true
-      interface_name: eth0
       mac_address: null
       ipv4_address: null
       gateway: null
@@ -55,10 +54,9 @@ devices:
     vm_image_id: null
     container_image: docker.io/library/nginx:latest
     nics:
-    - name: eth0
+    - interface_name: eth0
       description: ''
       dhcp: true
-      interface_name: eth0
       mac_address: null
       ipv4_address: null
       gateway: null
@@ -78,10 +76,9 @@ devices:
     display: false
     vm_image_id: null
     nics:
-    - name: eth0
+    - interface_name: eth0
       description: Default eth0 NIC
       dhcp: true
-      interface_name: eth0
       mac_address: null
       ipv4_address: null
       gateway: null

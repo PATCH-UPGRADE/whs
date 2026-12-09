@@ -12,10 +12,9 @@ tester01:
   display: false
   vm_image_id: debian_arm
   nics:
-  - name: eth0
+  - interface_name: eth0
     description: ''
     dhcp: true
-    interface_name: eth0
     mac_address: null
     ipv4_address: null
     gateway: null
@@ -36,10 +35,9 @@ tester02:
   vm_image_id: null
   container_image_id: ae2ca98222e3461f908accaf9ea7fd1a
   nics:
-  - name: eth0
+  - interface_name: eth0
     description: ''
     dhcp: true
-    interface_name: eth0
     mac_address: null
     ipv4_address: null
     gateway: null
