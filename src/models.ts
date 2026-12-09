@@ -66,7 +66,6 @@ export class Device extends PersistentSynchronizable {
   enabled_for_deployment!: boolean;
   type!: "vm" | "container" | "bareMetal";
   cloud_init!: boolean;
-  dhcp!: boolean;
 
   // Optional/common fields
   description?: string | null;
