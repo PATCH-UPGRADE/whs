@@ -143,6 +143,8 @@ async def update_device(device_id:str, device:Device, request:Request, model_sto
     if not device_id in model_store.devices:
         raise HTTPException(status_code=404, detail="Device not found")
 
+    device.id = device_id
+
     try:
         model_store.check_device(device)
     except ValueError as exc:
