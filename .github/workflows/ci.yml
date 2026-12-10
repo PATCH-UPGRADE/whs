@@ -129,7 +129,12 @@ jobs:
       - name: Obtain Debian VM image
         run: |
           mkdir -p /srv/carthage/libvirt/whs-ci/images
-          wget https://cloud.debian.org/images/cloud/trixie/latest/debian-13-nocloud-arm64.qcow2 -P /srv/carthage/libvirt/whs-ci/images
+          cd /srv/carthage/libvirt/whs-ci/images
+          base=https://github.com/PATCH-UPGRADE/whs-test-images/releases/download/debian-13-nocloud-arm64-v1
+          image=debian-13-nocloud-arm64.qcow2
+          wget --tries=5 --timeout=60 "$base/$image" -O "$image"
+          wget --tries=5 --timeout=60 "$base/$image.sha512" -O "$image.sha512"
+          sha512sum --check "$image.sha512"
       - name: Run deployment tests
         env:
           WHS_TEST_VM_IMAGE_DIR: /srv/carthage/libvirt/whs-ci
