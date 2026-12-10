@@ -47,8 +47,7 @@ def clean_podman():
 
 
 def two_nic_device():
-    # Addresses are outside the .10-.200 pool.  The .254 gateway differs from
-    # the network's .1, so podman's own routes cannot satisfy the assertion.
+    # Addresses are outside the .10-.200 pool.
     return Device(
         name=DEVICE_NAME,
         type='container',
@@ -59,7 +58,6 @@ def two_nic_device():
                 network='hospital_floor',
                 dhcp=False,
                 ipv4_address='10.20.100.220',
-                gateway='10.20.100.254'
             ),
             NIC(
                 interface_name='eth1',
@@ -71,7 +69,7 @@ def two_nic_device():
 
 
 @async_test
-async def test_two_nic_container_addresses_and_default_route(clean_podman, app, model_store):
+async def test_two_nic_container_addresses(clean_podman, app, model_store):
     for device in list(model_store.devices.values()):
         model_store.store_synchronize(device.model_copy(update={'enabled_for_deployment': False}))
     model_store.store_synchronize(two_nic_device())
@@ -101,6 +99,3 @@ async def test_two_nic_container_addresses_and_default_route(clean_podman, app, 
         for link in ip('addr', 'show') if link['ifname'] != 'lo'
     }
     assert addresses == {'eth0': ['10.20.100.220/24'], 'eth1': ['10.20.107.220/24']}
-
-    defaults = [(r['gateway'], r['dev']) for r in ip('route', 'show', 'default')]
-    assert defaults == [('10.20.100.254', 'eth0')]

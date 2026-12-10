@@ -174,6 +174,13 @@ export const columns: ColumnDef<Device>[] = [
       };
 
       const handleDeviceUpdate = (item: DeviceFormValues) => {
+        // enforce no gateway on container nics
+        if (item.type === "container") {
+          item.nics.forEach((nic) => {
+            nic.gateway = null;
+          });
+        }
+
         updateDevice.mutate(
           { id: data.id, updateDevice: item },
           {

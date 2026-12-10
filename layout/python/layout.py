@@ -9,7 +9,6 @@ from carthage.systemd import SystemdNetworkModelMixin
 from carthage.modeling import NetworkConfigModel, injector_access
 from carthage.dependency_injection import inject, InjectionKey
 from carthage_base import *
-from .container_routes import ContainerRoutesMixin
 from .models import ModelStore, VmImage
 from .topology import build_routers, current_topology, load_topologies, load_topology
 
@@ -43,6 +42,12 @@ def build_net_config(device, networks):
                 if nic.network and nic.network not in networks:
                     continue  # device is excluded from deployment
                 static = not nic.dhcp and nic.ipv4_address
+                if device.type == 'container':
+                    # Podman takes a gateway per network, never per container.
+                    gateway = None
+                else:
+                    # None inherits the segment's gateway; False = no default route
+                    gateway = str(nic.gateway) if nic.gateway else (None if i == 0 else False)
                 self.add(
                     nic.interface_name,
                     net=InjectionKey(nic.network or 'default_network'),
@@ -51,8 +56,7 @@ def build_net_config(device, networks):
                     v4_config=V4Config(
                         dhcp=not static,
                         address=str(nic.ipv4_address) if static else None,
-                        # None inherits the segment's gateway; False = no default route
-                        gateway=str(nic.gateway) if nic.gateway else (None if i == 0 else False),
+                        gateway=gateway,
                         dns_servers=tuple(str(s) for s in device.dns_servers) or None,
                     ),
                 )
@@ -87,6 +91,9 @@ async def build_layout(model_store, ainjector, *, load_model_store=True) -> Cart
                 print(f"Device '{d.name}' NIC '{nic.interface_name}' references network "
                       f"'{nic.network}', which is not in the current topology; it will not be deployed")
                 return False
+        if d.type == 'container' and nic.gateway:
+            print(f"Device '{d.name}' NIC '{nic.interface_name}' sets a gateway, which is "
+                    "ignored for containers; the network's gateway is used")
         return True
 
     devices = model_store.devices.values()
@@ -172,8 +179,6 @@ async def build_layout(model_store, ainjector, *, load_model_store=True) -> Cart
 
             @dynamic_name(device.name)
             class whs_container(MachineModel):
-                machine_mixins = (ContainerRoutesMixin,)
-
                 device_model = device
                 add_provider(machine_implementation_key, dependency_quote(PodmanContainer))
                 add_provider(oci_container_image, container_image)

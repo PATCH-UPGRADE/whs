@@ -14,7 +14,10 @@ import type { FC } from "react";
 import { useForm } from "react-hook-form";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { columns } from "@/components/features/devices/columns";
-import { DeviceCreateUpdateModal } from "@/components/features/devices/Devices";
+import {
+  DeviceCreateUpdateModal,
+  DevicesContainer,
+} from "@/components/features/devices/Devices";
 import {
   type DeviceFormValues,
   deviceInputSchema,
@@ -22,12 +25,18 @@ import {
 } from "@/components/features/devices/types";
 
 const updateDevice = vi.hoisted(() => vi.fn());
+const createDevice = vi.hoisted(() => vi.fn());
 
 vi.mock("@/components/features/devices/hooks", () => ({
-  useCreateDevice: () => ({ mutate: vi.fn(), isPending: false }),
+  useCreateDevice: () => ({ mutate: createDevice, isPending: false }),
   useDeleteDevice: () => ({ mutate: vi.fn(), isPending: false }),
   useUpdateDevice: () => ({ mutate: updateDevice, isPending: false }),
 }));
+vi.mock("entanglement-react", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("entanglement-react")>()),
+  useEntangledList: () => [],
+}));
+vi.mock("@tanstack/react-router", () => ({ useNavigate: () => vi.fn() }));
 vi.mock("@/components/features/images/hooks", () => ({
   getImages: async () => [],
 }));
@@ -54,6 +63,7 @@ afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
   updateDevice.mockReset();
+  createDevice.mockReset();
 });
 
 const nic = (interface_name: string, extra: Partial<NIC> = {}): NIC => ({
@@ -67,7 +77,11 @@ const nic = (interface_name: string, extra: Partial<NIC> = {}): NIC => ({
   ...extra,
 });
 
-function renderForm(nics: NIC[]) {
+function renderForm(
+  nics: NIC[],
+  deviceType = "vm",
+  extra: Partial<DeviceFormValues> = {},
+) {
   const onSubmit = vi.fn();
 
   function Harness() {
@@ -77,7 +91,7 @@ function renderForm(nics: NIC[]) {
         enabled_for_deployment: true,
         name: "monitor-01",
         description: "",
-        type: "vm",
+        type: deviceType as DeviceFormValues["type"],
         architecture: "x86_64",
         cloud_init: false,
         cpus: 2,
@@ -87,6 +101,7 @@ function renderForm(nics: NIC[]) {
         display: true,
         nics: nics as DeviceFormValues["nics"],
         dns_servers: [],
+        ...extra,
       },
     });
     return (
@@ -146,6 +161,49 @@ async function submittedNics(onSubmit: ReturnType<typeof renderForm>) {
   await waitFor(() => expect(onSubmit).toHaveBeenCalled());
   return (onSubmit.mock.calls[0][0] as DeviceFormValues).nics;
 }
+
+describe("device form gateway", () => {
+  it("offers a gateway for a VM but not a container", () => {
+    renderForm([nic("eth0")]);
+    expect(screen.queryAllByLabelText("Default Gateway")).toHaveLength(1);
+    cleanup();
+
+    renderForm([nic("eth0")], "container");
+    expect(screen.queryAllByLabelText("Default Gateway")).toHaveLength(0);
+  });
+});
+
+describe("creating a device", () => {
+  it("saves no gateway on a container whose NIC had one", async () => {
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <DevicesContainer />
+      </QueryClientProvider>,
+    );
+
+    click("Add Device");
+    type("Name *", "web-01");
+    fireEvent.click(screen.getByLabelText("DHCP"));
+    type("IPv4 Address", "10.20.100.50");
+    type("Default Gateway", "10.20.100.1");
+    // Switching to a container hides the gateway field
+    fireEvent.click(
+      screen
+        .getAllByRole("radio")
+        .find(
+          (radio) => radio.getAttribute("value") === "container",
+        ) as Element,
+    );
+    type("Image *", "nginx:latest");
+    click("Create Device");
+
+    await waitFor(() => expect(createDevice).toHaveBeenCalled());
+    const [saved] = createDevice.mock.calls[0];
+    expect(saved.type).toBe("container");
+    expect(saved.nics[0].ipv4_address).toBe("10.20.100.50");
+    expect(saved.nics[0].gateway).toBeNull();
+  });
+});
 
 describe("device form NICs", () => {
   it("adds a NIC using the first unused interface name", () => {
@@ -345,5 +403,52 @@ describe("editing a device", () => {
       { ...nics[0], ipv4_address: "10.20.100.51" },
       nics[1],
     ]);
+  });
+
+  it("saves no gateway on an edited container", async () => {
+    const device = {
+      id: "ctr1",
+      enabled_for_deployment: true,
+      name: "web-01",
+      description: "",
+      type: "container",
+      architecture: "x86_64",
+      cloud_init: false,
+      cpus: 2,
+      memory: 4096,
+      disk: 20480,
+      disk_controller: "virtio",
+      display: false,
+      vm_image_id: null,
+      container_image_id: "nginx:latest",
+      nics: [
+        nic("eth0", {
+          dhcp: false,
+          ipv4_address: "10.20.100.50",
+          gateway: "10.20.100.254",
+        }),
+      ],
+      dns_servers: [],
+    };
+    const column = columns.find((c) => c.id === "actions");
+    const Actions = column?.cell as unknown as FC<{
+      row: { original: typeof device };
+    }>;
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <Actions row={{ original: device }} />
+      </QueryClientProvider>,
+    );
+
+    click("Update");
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: "Update Device" }),
+    );
+
+    await waitFor(() => expect(updateDevice).toHaveBeenCalled());
+    const [{ updateDevice: saved }] = updateDevice.mock.calls[0];
+    expect(saved.nics[0].ipv4_address).toBe("10.20.100.50");
+    expect(saved.nics[0].gateway).toBeNull();
   });
 });

@@ -268,3 +268,14 @@ def test_device_with_nic_to_sync_is_json_serializable():
     assert synced['nics'][0]['gateway'] == '10.20.100.1'
     assert synced['nics'][1]['ipv4_address'] is None
     assert synced['nics'][1]['gateway'] is None
+
+def test_container_nic_gateway_is_ignored(injector, loop):
+    device = _device(
+        'ctrgw', 'container',
+        NIC(interface_name='eth0', network='hospital_floor', dhcp=False,
+            ipv4_address='10.20.100.62', gateway='10.20.100.254'),
+        NIC(interface_name='eth1', network='servers'))
+    links = _resolved_links(injector, loop, device)['ctrgw']
+    # Containers always use their network's gateway; nothing is overridden or suppressed.
+    assert links['eth0'].merged_v4_config.gateway == IPv4Address('10.20.100.1')
+    assert links['eth1'].merged_v4_config.gateway == IPv4Address('10.20.107.1')

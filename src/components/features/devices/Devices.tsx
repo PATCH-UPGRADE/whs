@@ -8,7 +8,7 @@ import {
 } from "@tanstack/react-table";
 import { useEntangledList } from "entanglement-react";
 import { Plus, PlusIcon, SlashIcon, Trash2 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   type UseFormReturn,
   useFieldArray,
@@ -764,32 +764,36 @@ export const DeviceCreateUpdateModal = ({
                     />
 
                     {/* Gateway */}
-                    <FormField
-                      control={form.control}
-                      name={`nics.${index}.gateway`}
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>Default Gateway</FormLabel>
-                          <FormDescription>
-                            Optional. Used for manual addressing.
-                          </FormDescription>
-                          <FormControl>
-                            <Input
-                              type="text"
-                              placeholder="e.g. 192.168.0.1"
-                              {...field}
-                              value={field.value ?? ""}
-                              onChange={(e) =>
-                                field.onChange(
-                                  e.target.value !== "" ? e.target.value : null,
-                                )
-                              }
-                            />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
+                    {selectedDeviceType !== DeviceType.container && (
+                      <FormField
+                        control={form.control}
+                        name={`nics.${index}.gateway`}
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Default Gateway</FormLabel>
+                            <FormDescription>
+                              Optional. Used for manual addressing.
+                            </FormDescription>
+                            <FormControl>
+                              <Input
+                                type="text"
+                                placeholder="e.g. 192.168.0.1"
+                                {...field}
+                                value={field.value ?? ""}
+                                onChange={(e) =>
+                                  field.onChange(
+                                    e.target.value !== ""
+                                      ? e.target.value
+                                      : null,
+                                  )
+                                }
+                              />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                    )}
                   </div>
                 ))}
               </div>
@@ -851,6 +855,13 @@ export const DevicesContainer = () => {
     // handle edge case where user sets container to native then flips back to a VM
     if (item.architecture === "native" && item.type === "vm") {
       item.architecture = "x86_64";
+    }
+
+    // enforce no gateway on container nics
+    if (item.type === "container") {
+      item.nics.forEach((nic) => {
+        nic.gateway = null;
+      });
     }
 
     createDevice.mutate(item, {
