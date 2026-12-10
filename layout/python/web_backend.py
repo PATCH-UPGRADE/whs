@@ -129,6 +129,11 @@ def populate_one_device_image(device:Device, model_store:model_store_dependency)
 
 @api_v1.post('/devices')
 async def create_device(device:Device, request:Request, model_store:model_store_dependency):
+    try:
+        model_store.check_device(device)
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc))
+
     model_store.store_synchronize(device)
     model_store.save()
     asyncio.ensure_future(regenerate_layout(request))
@@ -137,6 +142,11 @@ async def create_device(device:Device, request:Request, model_store:model_store_
 async def update_device(device_id:str, device:Device, request:Request, model_store:model_store_dependency):
     if not device_id in model_store.devices:
         raise HTTPException(status_code=404, detail="Device not found")
+
+    try:
+        model_store.check_device(device)
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc))
 
     model_store.store_synchronize(device)
     model_store.save()

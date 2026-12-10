@@ -268,6 +268,31 @@ class ModelStore(PydanticSyncStoreRegistry):
         '''Helper to get actual images for a specific device.'''
         return self.get_device_vm_image(device), self.get_device_container_image(device)
     
+
+    @staticmethod
+    def _raise_on_nic_conflicts(devices) -> None:
+        '''Raise ValueError if two NICs share a MAC address or a static IPv4 address.'''
+        owners: dict[tuple[str, str], str] = {}
+        problems = []
+        for device in devices:
+            for nic in device.nics:
+                owner = f"{device.name} {nic.interface_name}"
+                for kind, value in (('MAC address', nic.mac_address and nic.mac_address.lower()),
+                                    ('IPv4 address', nic.ipv4_address and str(nic.ipv4_address))):
+                    if not value:
+                        continue
+                    if (kind, value) in owners:
+                        problems.append(f"{kind} {value} is used by both {owners[kind, value]} and {owner}")
+                    else:
+                        owners[kind, value] = owner
+        if problems:
+            raise ValueError('; '.join(problems))
+
+    def check_device(self, candidate: 'Device') -> None:
+        '''Raise ValueError if *candidate* would collide with another stored device.'''
+        others = [d for d in self.devices.values() if d.id != candidate.id]
+        self._raise_on_nic_conflicts([*others, candidate])
+
     def validate_references(self):
         '''
         Ensures any referenced VM images actually exist.
@@ -279,6 +304,9 @@ class ModelStore(PydanticSyncStoreRegistry):
             if device.container_image_id and device.container_image_id not in self.container_images:
                 image = self.resolve_image(device_type="container", image=device.container_image_id)
                 device.container_image_id = image.id
+
+        # avoid NIC IP or MAC collisions
+        self._raise_on_nic_conflicts(self.devices.values())
 
 
 register_synchronizables(ModelStore, SyncOwner)

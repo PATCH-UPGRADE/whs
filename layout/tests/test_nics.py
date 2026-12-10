@@ -20,6 +20,41 @@ None of these deploy anything; layout tests stop at resolved network links.
 TOPOLOGY = 'Small Hospital'
 DEFAULT_NET = 'hospital_floor'
  
+def _dev(name, mac=None, ip=None):
+    return Device(name=name, type='vm', nics=[NIC(
+        interface_name='eth0', mac_address=mac, dhcp=ip is None, ipv4_address=ip)])
+
+
+@pytest.mark.parametrize('first, second, message', [
+    # same MAC, differing only in case
+    (dict(mac='02:00:00:00:00:01'), dict(mac='02:00:00:00:00:01'.upper()), 'MAC address'),
+    # same static IPv4
+    (dict(ip='10.20.100.50'), dict(ip='10.20.100.50'), 'IPv4 address'),
+])
+def test_colliding_mac_or_ip_is_rejected(model_store, first, second, message):
+    model_store.store_synchronize(_dev('dev-a', **first))
+    with pytest.raises(ValueError, match=message):
+        model_store.check_device(_dev('dev-b', **second))
+
+
+def test_distinct_mac_and_ip_are_accepted(model_store):
+    model_store.store_synchronize(_dev('dev-a', mac='02:00:00:00:00:01', ip='10.20.100.50'))
+    model_store.check_device(_dev('dev-b', mac='02:00:00:00:00:02', ip='10.20.100.51'))
+
+
+def test_device_does_not_collide_with_itself(model_store):
+    stored = _dev('dev-a', mac='02:00:00:00:00:01', ip='10.20.100.50')
+    model_store.store_synchronize(stored)
+    model_store.check_device(stored.model_copy(update={'description': 'edited'}))
+
+
+def test_save_refuses_a_store_with_colliding_nics(model_store):
+    model_store.store_synchronize(_dev('dev-a', mac='02:00:00:00:00:01'))
+    model_store.store_synchronize(_dev('dev-b', mac='02:00:00:00:00:01'))
+    with pytest.raises(ValueError, match='MAC address'):
+        model_store.save()
+
+
 def test_nic_defaults_to_dhcp_without_addressing():
     nic = NIC(interface_name='eth0')
     assert nic.dhcp is True
