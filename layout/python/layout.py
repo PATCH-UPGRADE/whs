@@ -91,9 +91,11 @@ async def build_layout(model_store, ainjector, *, load_model_store=True) -> Cart
                 print(f"Device '{d.name}' NIC '{nic.interface_name}' references network "
                       f"'{nic.network}', which is not in the current topology; it will not be deployed")
                 return False
-        if d.type == 'container' and nic.gateway:
-            print(f"Device '{d.name}' NIC '{nic.interface_name}' sets a gateway, which is "
-                    "ignored for containers; the network's gateway is used")
+        if d.type == 'container':
+            for nic in d.nics:
+                if nic.gateway:
+                    print(f"Device '{d.name}' NIC '{nic.interface_name}' sets a gateway, which is "
+                          "ignored for containers; the network's gateway is used")
         return True
 
     devices = model_store.devices.values()
