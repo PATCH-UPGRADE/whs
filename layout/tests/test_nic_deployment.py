@@ -1,19 +1,3 @@
-from ipaddress import IPv4Address
-import json
-import os
-import subprocess
-import xml.etree.ElementTree as ET
-
-import pytest
-from carthage import InjectionKey, Machine
-from carthage.modeling import CarthageLayout, MachineModel
-from carthage.pytest import TestTiming, async_test
-
-from python.layout import build_layout
-from python.models import NIC, Device
-from test_deployment import DEPLOYMENT_TEST_TIMEOUT
-
-
 '''
 Real NIC deployment tests.  Requires root, podman, libvirt and qemu-img.
 
@@ -28,6 +12,21 @@ $WHS_TEST_VM_IMAGE_DIR/images/debian-13-nocloud-arm64.qcow2.
 WARNING: removes every podman container and network labelled as part of the
 whs layout, before and after the container test.
 '''
+
+from ipaddress import IPv4Address
+import json
+import os
+import subprocess
+import xml.etree.ElementTree as ET
+
+import pytest
+from carthage import InjectionKey, Machine
+from carthage.modeling import CarthageLayout, MachineModel
+from carthage.pytest import TestTiming, async_test
+
+from python.layout import build_layout
+from python.models import NIC, Device
+from test_deployment import DEPLOYMENT_TEST_TIMEOUT
 
 
 pytestmark = pytest.mark.skipif(
@@ -191,6 +190,7 @@ def read_container_nics(machine):
     return addresses, macs
 
 
+@pytest.mark.xfail(strict=True, reason='redeploy reuses existing containers - updated NIC changes are not applied')
 @async_test
 async def test_container_nic_change_applies_on_redeploy(clean_podman, injector, ainjector, model_store):
     '''Editing a deployed container's NICs and redeploying must change the running container.

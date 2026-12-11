@@ -140,23 +140,23 @@ def test_model_store_import_yaml_round_trips_and_merges_existing_data(model_stor
     assert round_tripped["devices"]["container01"]["container_image"] == "nginx:latest"
 
 
-def test_model_store_import_yaml_synthesizes_missing_vm_image():
-    imported_store = ModelStore()
+def test_model_store_import_yaml_synthesizes_missing_vm_image(tmp_path):
+    imported_store = ModelStore(model_dir=tmp_path)
 
     imported_store.import_yaml(
         """
-devices:
-  tester03:
-    name: tester03
-    description: Third test device
-    type: vm
-    vm_image:
-      id: imported_vm
-      name: imported.qcow2
-      type: qcow2
-pcaps: {}
-vm_images: {}
-"""
+        devices:
+        tester03:
+            name: tester03
+            description: Third test device
+            type: vm
+            vm_image:
+            id: imported_vm
+            name: imported.qcow2
+            type: qcow2
+        pcaps: {}
+        vm_images: {}
+        """
     )
 
     assert imported_store.devices["tester03"].vm_image_id == "imported_vm"
@@ -164,21 +164,21 @@ vm_images: {}
     assert imported_store.vm_images["imported_vm"].type == "qcow2"
 
 
-def test_model_store_import_yaml_ignores_pending_for_new_vm_images():
-    imported_store = ModelStore()
+def test_model_store_import_yaml_ignores_pending_for_new_vm_images(tmp_path):
+    imported_store = ModelStore(model_dir=tmp_path)
 
     imported_store.import_yaml(
         """
-vm_images:
-  imported_vm:
-    name: imported.qcow2
-    description: Imported image
-    version: "v1"
-    type: qcow2
-    pending: false
-devices: {}
-pcaps: {}
-"""
+        vm_images:
+        imported_vm:
+            name: imported.qcow2
+            description: Imported image
+            version: "v1"
+            type: qcow2
+            pending: false
+        devices: {}
+        pcaps: {}
+        """
     )
 
     assert imported_store.vm_images["imported_vm"].pending is True
