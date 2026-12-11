@@ -9,7 +9,12 @@ import {
 import { useEntangledList } from "entanglement-react";
 import { PlusIcon, SlashIcon } from "lucide-react";
 import { useState } from "react";
-import { type UseFormReturn, useForm, useWatch } from "react-hook-form";
+import {
+  type UseFormReturn,
+  useFieldArray,
+  useForm,
+  useWatch,
+} from "react-hook-form";
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -50,6 +55,7 @@ import {
 } from "@/components/ui/select";
 import { Device } from "@/models";
 import { getImages } from "../images/hooks";
+import { getCurrentTopologyNetworks } from "../topologies/hooks";
 import { columns } from "./columns";
 import { useCreateDevice } from "./hooks";
 import {
@@ -87,9 +93,20 @@ export const DeviceCreateUpdateModal = ({
     queryFn: getImages,
   });
 
+  const { data: topology } = useQuery({
+    queryKey: ["current-topology-networks"],
+    queryFn: getCurrentTopologyNetworks,
+    enabled: open,
+  });
+
   const onSubmit = (values: DeviceFormValues) => {
     handleCreate(values);
   };
+
+  const _fields = useFieldArray({
+    control: form.control,
+    name: "nics",
+  });
 
   const isFormPending = form.formState.isSubmitting;
   const verbLabel = isUpdate ? "Update" : "Create";
@@ -504,107 +521,6 @@ export const DeviceCreateUpdateModal = ({
                 </>
               )}
 
-              {/* <FormField
-                control={form.control}
-                name="dhcp"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>DHCP *</FormLabel>
-                    <FormDescription>
-                      Enable DHCP for automatic addressing, or disable it
-                      and provide static network settings below.
-                    </FormDescription>
-                    <FormControl>
-                      <Checkbox
-                        checked={field.value}
-                        onCheckedChange={field.onChange}
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              /> */}
-
-              <FormField
-                control={form.control}
-                name="mac_address"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>MAC Address</FormLabel>
-                    <FormDescription>
-                      Required for BARE METAL devices. Set a specific MAC
-                      address instead of using an automatic assignment.
-                    </FormDescription>
-                    <FormControl>
-                      <Input
-                        type="text"
-                        placeholder="e.g. 00:1A:2B:3C:4D:5E"
-                        {...field}
-                        onChange={(e) => {
-                          field.onChange(
-                            e.target.value !== "" ? e.target.value : undefined,
-                          );
-                        }}
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-
-              <FormField
-                control={form.control}
-                name="ipv4_manual"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>ipv4</FormLabel>
-                    <FormDescription>
-                      Enter a static IPv4 address when DHCP is disabled.
-                    </FormDescription>
-                    <FormControl>
-                      <Input
-                        type="text"
-                        placeholder="e.g. 192.168.0.254"
-                        {...field}
-                        onChange={(e) => {
-                          field.onChange(
-                            e.target.value !== "" ? e.target.value : undefined,
-                          );
-                        }}
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-
-              <FormField
-                control={form.control}
-                name="gateway"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Default Gateway</FormLabel>
-                    <FormDescription>
-                      Enter the default gateway for a statically addressed
-                      device.
-                    </FormDescription>
-                    <FormControl>
-                      <Input
-                        type="text"
-                        placeholder="e.g. 192.168.0.1"
-                        {...field}
-                        onChange={(e) => {
-                          field.onChange(
-                            e.target.value !== "" ? e.target.value : undefined,
-                          );
-                        }}
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-
               <FormField
                 control={form.control}
                 name="dns_servers"
@@ -631,6 +547,254 @@ export const DeviceCreateUpdateModal = ({
                   </FormItem>
                 )}
               />
+
+              <div className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <FormLabel className="text-base">
+                      Network Interface (NIC)
+                    </FormLabel>
+                    {/* <FormDescription>
+                      The first interface is primary: which by default gets the
+                      device's DNS name and default route.
+                    </FormDescription> */}
+                  </div>
+                  {/* <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      // First ethN not already used as an interface name or NIC name
+                      const used = new Set(
+                        form
+                          .getValues("nics")
+                          .flatMap((nic) => [nic.interface_name]),
+                      );
+                      let n = 0;
+                      while (used.has(`eth${n}`)) n++;
+                      append({
+                        interface_name: `eth${n}`,
+                        description: "",
+                        dhcp: true,
+                        mac_address: undefined,
+                        ipv4_address: undefined,
+                        gateway: undefined,
+                        network: undefined,
+                      });
+                    }}
+                  >
+                    <Plus className="mr-2 h-4 w-4" />
+                    Add NIC
+                  </Button> */}
+                </div>
+
+                {/* {fields.length === 0 && (
+                  <p className="text-sm text-muted-foreground italic border rounded-md p-4 text-center">
+                    No network interfaces configured and will not be accepted.
+                    Click "Add NIC" to create one.
+                  </p>
+                )}
+
+                {fields.map((item, index) => (
+                  <div
+                    key={item.id} // IMPORTANT: Always use item.id, not index!
+                    className="relative space-y-4 rounded-lg border p-4 bg-muted/20"
+                  >
+                    <div className="flex items-center justify-between border-b pb-2">
+                      <span className="font-medium text-sm">
+                        Interface #{index + 1}
+                        {index === 0 && " (Primary)"}
+                      </span>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="text-destructive hover:text-destructive"
+                        onClick={() => remove(index)}
+                      >
+                        <Trash2 className="h-4 w-4 mr-1" />
+                        Remove
+                      </Button>
+                    </div> */}
+
+                {/* Interface Name */}
+                <FormField
+                  control={form.control}
+                  name={`nics.${0}.interface_name`}
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Interface Name</FormLabel>
+                      <FormControl>
+                        <Input placeholder="e.g. eth0" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                {/* Network */}
+                <FormField
+                  control={form.control}
+                  name={`nics.${0}.network`}
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Network</FormLabel>
+                      <Select
+                        value={field.value ?? "__default__"}
+                        onValueChange={(value) => {
+                          // Radix can emit "" while options are loading
+                          if (value)
+                            field.onChange(
+                              value === "__default__" ? null : value,
+                            );
+                        }}
+                      >
+                        <FormControl>
+                          <SelectTrigger className="w-full">
+                            <SelectValue placeholder="Select Network" />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          <SelectGroup>
+                            <SelectItem value="__default__">
+                              Topology default
+                              {topology?.default_network
+                                ? ` (${topology.default_network})`
+                                : ""}
+                            </SelectItem>
+                            {topology?.networks.map((network) => (
+                              <SelectItem key={network} value={network}>
+                                {network}
+                              </SelectItem>
+                            ))}
+                            {/* Keep a saved network from another topology */}
+                            {field.value &&
+                              !topology?.networks.includes(field.value) && (
+                                <SelectItem value={field.value}>
+                                  {field.value} (not in current topology)
+                                </SelectItem>
+                              )}
+                          </SelectGroup>
+                        </SelectContent>
+                      </Select>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                {/* DHCP Toggle */}
+                <FormField
+                  control={form.control}
+                  name={`nics.${0}.dhcp`}
+                  render={({ field }) => (
+                    <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3">
+                      <div className="space-y-0.5">
+                        <FormLabel>DHCP</FormLabel>
+                        <FormDescription>
+                          Turn off to disable automatic addressing and set an IP
+                          address manually
+                        </FormDescription>
+                      </div>
+                      <FormControl>
+                        <input
+                          type="checkbox"
+                          checked={field.value}
+                          onChange={field.onChange}
+                        />
+                      </FormControl>
+                    </FormItem>
+                  )}
+                />
+
+                {/* MAC Address */}
+                <FormField
+                  control={form.control}
+                  name={`nics.${0}.mac_address`}
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>MAC Address</FormLabel>
+                      <FormDescription>
+                        Required for BARE METAL devices. Set a specific MAC
+                        address instead of using an automatic assignment.
+                      </FormDescription>
+                      <FormControl>
+                        <Input
+                          type="text"
+                          placeholder="e.g. 00:1A:2B:3C:4D:5E"
+                          {...field}
+                          value={field.value ?? ""}
+                          onChange={(e) =>
+                            field.onChange(
+                              e.target.value !== "" ? e.target.value : null,
+                            )
+                          }
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                {/* NIC IPv4 Address*/}
+                <FormField
+                  control={form.control}
+                  name={`nics.${0}.ipv4_address`}
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>IPv4 Address</FormLabel>
+                      <FormDescription>
+                        Required if DHCP is disabled.
+                      </FormDescription>
+                      <FormControl>
+                        <Input
+                          type="text"
+                          placeholder="e.g. 192.168.0.254"
+                          {...field}
+                          value={field.value ?? ""}
+                          onChange={(e) =>
+                            field.onChange(
+                              e.target.value !== "" ? e.target.value : null,
+                            )
+                          }
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                {/* Gateway */}
+                {selectedDeviceType !== DeviceType.container && (
+                  <FormField
+                    control={form.control}
+                    name={`nics.${0}.gateway`}
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Default Gateway</FormLabel>
+                        <FormDescription>
+                          Optional. Used for manual addressing.
+                        </FormDescription>
+                        <FormControl>
+                          <Input
+                            type="text"
+                            placeholder="e.g. 192.168.0.1"
+                            {...field}
+                            value={field.value ?? ""}
+                            onChange={(e) =>
+                              field.onChange(
+                                e.target.value !== "" ? e.target.value : null,
+                              )
+                            }
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                )}
+                {/* </div>
+                ))} */}
+              </div>
             </div>
           </form>
         </Form>
@@ -670,10 +834,17 @@ export const DevicesContainer = () => {
       display: true,
       vm_image_id: null,
       container_image_id: null,
-      dhcp: true,
-      mac_address: undefined,
-      ipv4_manual: undefined,
-      gateway: undefined,
+      nics: [
+        {
+          description: "",
+          interface_name: "eth0",
+          dhcp: true,
+          mac_address: null,
+          ipv4_address: null,
+          gateway: null,
+          network: null,
+        },
+      ],
       dns_servers: [],
     },
   });
@@ -682,6 +853,13 @@ export const DevicesContainer = () => {
     // handle edge case where user sets container to native then flips back to a VM
     if (item.architecture === "native" && item.type === "vm") {
       item.architecture = "x86_64";
+    }
+
+    // enforce no gateway on container nics
+    if (item.type === "container") {
+      item.nics.forEach((nic) => {
+        nic.gateway = null;
+      });
     }
 
     createDevice.mutate(item, {

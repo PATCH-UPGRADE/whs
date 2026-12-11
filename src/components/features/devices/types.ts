@@ -29,6 +29,43 @@ export const DEVICE_ARCHITECTURE_TYPE_TO_DISPLAY_TEXT = {
   [DeviceArchitectureType.native]: "Native",
 };
 
+export const nicSchema = z
+  .object({
+    interface_name: z.string().regex(/^[a-z][a-z0-9]{0,14}$/),
+    description: z.string(),
+    dhcp: z.boolean(),
+    mac_address: z
+      .string()
+      .regex(/^([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$/)
+      .nullish(),
+    ipv4_address: z.ipv4().nullish(),
+    gateway: z.ipv4().nullish(),
+    network: z.string().nullish(),
+  })
+  .superRefine((n, ctx) => {
+    if (n.dhcp) {
+      for (const field of ["ipv4_address", "gateway"] as const)
+        if (n[field])
+          ctx.addIssue({
+            code: "custom",
+            path: [field],
+            message: "Only used when DHCP is off",
+          });
+    } else if (!n.ipv4_address) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["ipv4_address"],
+        message: "Required for static addressing",
+      });
+    }
+    if (n.gateway && !n.ipv4_address)
+      ctx.addIssue({
+        code: "custom",
+        path: ["gateway"],
+        message: "Requires a static address",
+      });
+  });
+
 export const deviceInputSchema = z
   .object({
     enabled_for_deployment: z.boolean(),
@@ -44,13 +81,31 @@ export const deviceInputSchema = z
     display: z.boolean(),
     vm_image_id: z.string().nullish(),
     container_image_id: z.string().nullish(),
-    dhcp: z.boolean(),
-    mac_address: z.string().optional(),
-    ipv4_manual: z.string().optional(),
-    gateway: z.string().optional(),
+    nics: z.array(nicSchema).nonempty(),
     dns_servers: z.array(z.string()),
   })
   .superRefine((device, ctx) => {
+    const seenNames = new Set<string>();
+    const seenMacs = new Set<string>();
+    device.nics.forEach((nic, i) => {
+      if (seenNames.has(nic.interface_name))
+        ctx.addIssue({
+          code: "custom",
+          path: ["nics", i, "interface_name"],
+          message: "Interface name must be unique",
+        });
+      seenNames.add(nic.interface_name);
+      const mac = nic.mac_address?.toLowerCase();
+      if (mac) {
+        if (seenMacs.has(mac))
+          ctx.addIssue({
+            code: "custom",
+            path: ["nics", i, "mac_address"],
+            message: "MAC address must be unique",
+          });
+        seenMacs.add(mac);
+      }
+    });
     if (
       device.type === DeviceType.container &&
       !device.container_image_id?.trim()
@@ -80,21 +135,15 @@ export const deviceOutputSchema = z.object({
   vm_image: z.object(Image).nullish(),
   container_image_id: z.string().nullish(),
   container_image: z.object(Image).nullish(),
-  dhcp: z.boolean(),
-  mac_address: z.string().optional(),
-  ipv4_manual: z.string().optional(),
-  gateway: z.string().optional(),
+  nics: z.array(nicSchema).nonempty(),
   dns_servers: z.array(z.string()),
 });
 
 export const devicesSchema = z.array(deviceInputSchema);
-
 export const createDeviceSchema = z.object({});
-
 export const updateDeviceSettingsSchema = z.object({});
-
 export const typologyResponseSchema = z.object({});
 
+export type NIC = z.infer<typeof nicSchema>;
 export type DeviceFormValues = z.infer<typeof deviceInputSchema>;
-
 export type Device = z.infer<typeof deviceOutputSchema>;
