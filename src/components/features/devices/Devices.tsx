@@ -7,8 +7,8 @@ import {
   useReactTable,
 } from "@tanstack/react-table";
 import { useEntangledList } from "entanglement-react";
-import { Plus, PlusIcon, SlashIcon, Trash2 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { PlusIcon, SlashIcon } from "lucide-react";
+import { useState } from "react";
 import {
   type UseFormReturn,
   useFieldArray,
@@ -103,7 +103,7 @@ export const DeviceCreateUpdateModal = ({
     handleCreate(values);
   };
 
-  const { fields, append, remove } = useFieldArray({
+  const _fields = useFieldArray({
     control: form.control,
     name: "nics",
   });
@@ -617,184 +617,182 @@ export const DeviceCreateUpdateModal = ({
                       </Button>
                     </div> */}
 
-                    {/* Interface Name */}
-                    <FormField
-                      control={form.control}
-                      name={`nics.${0}.interface_name`}
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>Interface Name</FormLabel>
-                          <FormControl>
-                            <Input placeholder="e.g. eth0" {...field} />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
+                {/* Interface Name */}
+                <FormField
+                  control={form.control}
+                  name={`nics.${0}.interface_name`}
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Interface Name</FormLabel>
+                      <FormControl>
+                        <Input placeholder="e.g. eth0" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
 
-                    {/* Network */}
-                    <FormField
-                      control={form.control}
-                      name={`nics.${0}.network`}
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>Network</FormLabel>
-                          <Select
-                            value={field.value ?? "__default__"}
-                            onValueChange={(value) => {
-                              // Radix can emit "" while options are loading
-                              if (value)
-                                field.onChange(
-                                  value === "__default__" ? null : value,
-                                );
-                            }}
-                          >
-                            <FormControl>
-                              <SelectTrigger className="w-full">
-                                <SelectValue placeholder="Select Network" />
-                              </SelectTrigger>
-                            </FormControl>
-                            <SelectContent>
-                              <SelectGroup>
-                                <SelectItem value="__default__">
-                                  Topology default
-                                  {topology?.default_network
-                                    ? ` (${topology.default_network})`
-                                    : ""}
+                {/* Network */}
+                <FormField
+                  control={form.control}
+                  name={`nics.${0}.network`}
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Network</FormLabel>
+                      <Select
+                        value={field.value ?? "__default__"}
+                        onValueChange={(value) => {
+                          // Radix can emit "" while options are loading
+                          if (value)
+                            field.onChange(
+                              value === "__default__" ? null : value,
+                            );
+                        }}
+                      >
+                        <FormControl>
+                          <SelectTrigger className="w-full">
+                            <SelectValue placeholder="Select Network" />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          <SelectGroup>
+                            <SelectItem value="__default__">
+                              Topology default
+                              {topology?.default_network
+                                ? ` (${topology.default_network})`
+                                : ""}
+                            </SelectItem>
+                            {topology?.networks.map((network) => (
+                              <SelectItem key={network} value={network}>
+                                {network}
+                              </SelectItem>
+                            ))}
+                            {/* Keep a saved network from another topology */}
+                            {field.value &&
+                              !topology?.networks.includes(field.value) && (
+                                <SelectItem value={field.value}>
+                                  {field.value} (not in current topology)
                                 </SelectItem>
-                                {topology?.networks.map((network) => (
-                                  <SelectItem key={network} value={network}>
-                                    {network}
-                                  </SelectItem>
-                                ))}
-                                {/* Keep a saved network from another topology */}
-                                {field.value &&
-                                  !topology?.networks.includes(field.value) && (
-                                    <SelectItem value={field.value}>
-                                      {field.value} (not in current topology)
-                                    </SelectItem>
-                                  )}
-                              </SelectGroup>
-                            </SelectContent>
-                          </Select>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
+                              )}
+                          </SelectGroup>
+                        </SelectContent>
+                      </Select>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
 
-                    {/* DHCP Toggle */}
-                    <FormField
-                      control={form.control}
-                      name={`nics.${0}.dhcp`}
-                      render={({ field }) => (
-                        <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3">
-                          <div className="space-y-0.5">
-                            <FormLabel>DHCP</FormLabel>
-                            <FormDescription>
-                              Turn off to disable automatic addressing and set
-                              an IP address manually
-                            </FormDescription>
-                          </div>
-                          <FormControl>
-                            <input
-                              type="checkbox"
-                              checked={field.value}
-                              onChange={field.onChange}
-                            />
-                          </FormControl>
-                        </FormItem>
-                      )}
-                    />
+                {/* DHCP Toggle */}
+                <FormField
+                  control={form.control}
+                  name={`nics.${0}.dhcp`}
+                  render={({ field }) => (
+                    <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3">
+                      <div className="space-y-0.5">
+                        <FormLabel>DHCP</FormLabel>
+                        <FormDescription>
+                          Turn off to disable automatic addressing and set an IP
+                          address manually
+                        </FormDescription>
+                      </div>
+                      <FormControl>
+                        <input
+                          type="checkbox"
+                          checked={field.value}
+                          onChange={field.onChange}
+                        />
+                      </FormControl>
+                    </FormItem>
+                  )}
+                />
 
-                    {/* MAC Address */}
-                    <FormField
-                      control={form.control}
-                      name={`nics.${0}.mac_address`}
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>MAC Address</FormLabel>
-                          <FormDescription>
-                            Required for BARE METAL devices. Set a specific MAC
-                            address instead of using an automatic assignment.
-                          </FormDescription>
-                          <FormControl>
-                            <Input
-                              type="text"
-                              placeholder="e.g. 00:1A:2B:3C:4D:5E"
-                              {...field}
-                              value={field.value ?? ""}
-                              onChange={(e) =>
-                                field.onChange(
-                                  e.target.value !== "" ? e.target.value : null,
-                                )
-                              }
-                            />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
+                {/* MAC Address */}
+                <FormField
+                  control={form.control}
+                  name={`nics.${0}.mac_address`}
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>MAC Address</FormLabel>
+                      <FormDescription>
+                        Required for BARE METAL devices. Set a specific MAC
+                        address instead of using an automatic assignment.
+                      </FormDescription>
+                      <FormControl>
+                        <Input
+                          type="text"
+                          placeholder="e.g. 00:1A:2B:3C:4D:5E"
+                          {...field}
+                          value={field.value ?? ""}
+                          onChange={(e) =>
+                            field.onChange(
+                              e.target.value !== "" ? e.target.value : null,
+                            )
+                          }
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
 
-                    {/* NIC IPv4 Address*/}
-                    <FormField
-                      control={form.control}
-                      name={`nics.${0}.ipv4_address`}
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>IPv4 Address</FormLabel>
-                          <FormDescription>
-                            Required if DHCP is disabled.
-                          </FormDescription>
-                          <FormControl>
-                            <Input
-                              type="text"
-                              placeholder="e.g. 192.168.0.254"
-                              {...field}
-                              value={field.value ?? ""}
-                              onChange={(e) =>
-                                field.onChange(
-                                  e.target.value !== "" ? e.target.value : null,
-                                )
-                              }
-                            />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
+                {/* NIC IPv4 Address*/}
+                <FormField
+                  control={form.control}
+                  name={`nics.${0}.ipv4_address`}
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>IPv4 Address</FormLabel>
+                      <FormDescription>
+                        Required if DHCP is disabled.
+                      </FormDescription>
+                      <FormControl>
+                        <Input
+                          type="text"
+                          placeholder="e.g. 192.168.0.254"
+                          {...field}
+                          value={field.value ?? ""}
+                          onChange={(e) =>
+                            field.onChange(
+                              e.target.value !== "" ? e.target.value : null,
+                            )
+                          }
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
 
-                    {/* Gateway */}
-                    {selectedDeviceType !== DeviceType.container && (
-                      <FormField
-                        control={form.control}
-                        name={`nics.${0}.gateway`}
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>Default Gateway</FormLabel>
-                            <FormDescription>
-                              Optional. Used for manual addressing.
-                            </FormDescription>
-                            <FormControl>
-                              <Input
-                                type="text"
-                                placeholder="e.g. 192.168.0.1"
-                                {...field}
-                                value={field.value ?? ""}
-                                onChange={(e) =>
-                                  field.onChange(
-                                    e.target.value !== ""
-                                      ? e.target.value
-                                      : null,
-                                  )
-                                }
-                              />
-                            </FormControl>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
+                {/* Gateway */}
+                {selectedDeviceType !== DeviceType.container && (
+                  <FormField
+                    control={form.control}
+                    name={`nics.${0}.gateway`}
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Default Gateway</FormLabel>
+                        <FormDescription>
+                          Optional. Used for manual addressing.
+                        </FormDescription>
+                        <FormControl>
+                          <Input
+                            type="text"
+                            placeholder="e.g. 192.168.0.1"
+                            {...field}
+                            value={field.value ?? ""}
+                            onChange={(e) =>
+                              field.onChange(
+                                e.target.value !== "" ? e.target.value : null,
+                              )
+                            }
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
                     )}
-                  {/* </div>
+                  />
+                )}
+                {/* </div>
                 ))} */}
               </div>
             </div>
