@@ -552,14 +552,14 @@ export const DeviceCreateUpdateModal = ({
                 <div className="flex items-center justify-between">
                   <div>
                     <FormLabel className="text-base">
-                      Network Interfaces (NICs)
+                      Network Interface (NIC)
                     </FormLabel>
-                    <FormDescription>
+                    {/* <FormDescription>
                       The first interface is primary: which by default gets the
                       device's DNS name and default route.
-                    </FormDescription>
+                    </FormDescription> */}
                   </div>
-                  <Button
+                  {/* <Button
                     type="button"
                     variant="outline"
                     size="sm"
@@ -585,10 +585,10 @@ export const DeviceCreateUpdateModal = ({
                   >
                     <Plus className="mr-2 h-4 w-4" />
                     Add NIC
-                  </Button>
+                  </Button> */}
                 </div>
 
-                {fields.length === 0 && (
+                {/* {fields.length === 0 && (
                   <p className="text-sm text-muted-foreground italic border rounded-md p-4 text-center">
                     No network interfaces configured and will not be accepted.
                     Click "Add NIC" to create one.
@@ -615,12 +615,12 @@ export const DeviceCreateUpdateModal = ({
                         <Trash2 className="h-4 w-4 mr-1" />
                         Remove
                       </Button>
-                    </div>
+                    </div> */}
 
                     {/* Interface Name */}
                     <FormField
                       control={form.control}
-                      name={`nics.${index}.interface_name`}
+                      name={`nics.${0}.interface_name`}
                       render={({ field }) => (
                         <FormItem>
                           <FormLabel>Interface Name</FormLabel>
@@ -635,7 +635,7 @@ export const DeviceCreateUpdateModal = ({
                     {/* Network */}
                     <FormField
                       control={form.control}
-                      name={`nics.${index}.network`}
+                      name={`nics.${0}.network`}
                       render={({ field }) => (
                         <FormItem>
                           <FormLabel>Network</FormLabel>
@@ -685,7 +685,7 @@ export const DeviceCreateUpdateModal = ({
                     {/* DHCP Toggle */}
                     <FormField
                       control={form.control}
-                      name={`nics.${index}.dhcp`}
+                      name={`nics.${0}.dhcp`}
                       render={({ field }) => (
                         <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3">
                           <div className="space-y-0.5">
@@ -709,7 +709,7 @@ export const DeviceCreateUpdateModal = ({
                     {/* MAC Address */}
                     <FormField
                       control={form.control}
-                      name={`nics.${index}.mac_address`}
+                      name={`nics.${0}.mac_address`}
                       render={({ field }) => (
                         <FormItem>
                           <FormLabel>MAC Address</FormLabel>
@@ -738,7 +738,7 @@ export const DeviceCreateUpdateModal = ({
                     {/* NIC IPv4 Address*/}
                     <FormField
                       control={form.control}
-                      name={`nics.${index}.ipv4_address`}
+                      name={`nics.${0}.ipv4_address`}
                       render={({ field }) => (
                         <FormItem>
                           <FormLabel>IPv4 Address</FormLabel>
@@ -767,7 +767,7 @@ export const DeviceCreateUpdateModal = ({
                     {selectedDeviceType !== DeviceType.container && (
                       <FormField
                         control={form.control}
-                        name={`nics.${index}.gateway`}
+                        name={`nics.${0}.gateway`}
                         render={({ field }) => (
                           <FormItem>
                             <FormLabel>Default Gateway</FormLabel>
@@ -794,8 +794,8 @@ export const DeviceCreateUpdateModal = ({
                         )}
                       />
                     )}
-                  </div>
-                ))}
+                  {/* </div>
+                ))} */}
               </div>
             </div>
           </form>
