@@ -189,7 +189,7 @@ async def build_layout(model_store, ainjector, *, load_model_store=True) -> Cart
                     *device_dns_options,
                     '--dns-search=whs.local',
                 ]
-                net_config = build_net_config(device, topology['networks'])   # NEW
+                net_config = build_net_config(device, topology['networks'])
 
             return whs_container
 
@@ -200,7 +200,7 @@ async def build_layout(model_store, ainjector, *, load_model_store=True) -> Cart
                 name = device.name
                 add_provider(machine_implementation_key, dependency_quote(BareMetalMachine))
                 machine_mixins = (AlreadyRunningMachine,)
-                net_config = build_net_config(device, topology['networks'])   # NEW
+                net_config = build_net_config(device, topology['networks'])
 
             return whs_bare_metal
 
@@ -229,7 +229,7 @@ async def build_layout(model_store, ainjector, *, load_model_store=True) -> Cart
                 console_needed = 'vnc' if device.display==True else False
                 add_provider(machine_implementation_key, dependency_quote(carthage.libvirt.Vm))
                 add_provider(carthage.libvirt.vm_image_key, vm_image)
-                net_config = build_net_config(device, topology['networks'])   # NEW
+                net_config = build_net_config(device, topology['networks'])
 
             return whs_vm
 
