@@ -190,7 +190,7 @@ class ModelStore(PydanticSyncStoreRegistry):
             default_flow_style=False,
         )
 
-    def import_yaml(self, yaml_data: str) -> 'ModelStore':
+    def apply_import_yaml(self, yaml_data: str) -> 'ModelStore':
         raw_data = yaml.safe_load(yaml_data)
         if raw_data is None:
             return self
@@ -251,6 +251,17 @@ class ModelStore(PydanticSyncStoreRegistry):
 
         self.validate_references()
         return self
+
+    def import_yaml(self, yaml_data: str) -> 'ModelStore':
+        '''
+        Import exported YAML into this store, all or nothing.
+
+        The import is first applied to a scratch copy of the saved store, so a
+        rejected import (bad data, duplicate MAC/IP, missing image) leaves this
+        store untouched instead of half-merged.
+        '''
+        ModelStore(model_dir=self.model_dir).load().apply_import_yaml(yaml_data)
+        return self.apply_import_yaml(yaml_data)
 
     def get_device_vm_image(self, device: Device) -> Optional[VmImage]:
         '''Helper to get the actual VM image for a specific device.'''
