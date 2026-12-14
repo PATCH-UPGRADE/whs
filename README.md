@@ -131,6 +131,14 @@ When attaching, detach cleanly instead of sending `Ctrl+C` to the session. Becau
 
 You can open additional tmux windows to interact with the environment, including networking, virtual machines, and containers. Containers are run in an interior Podman environment running entirely within the WHS mitigation container itself. Virtual machines are run using libvirt, so normal commands such as [`virsh`](https://libvirt.org/manpages/virsh.html) will work.
 
+
+## API
+
+The web UI is backed by a REST API under `/api/v1`. You can use it to manage devices and topologies, run deployments, and import or export lab models. 
+
+While the lab is running, interactive FastAPI documentation is available at `http://localhost:8080/docs`.
+
+
 ## Container Requirements
 
 The WHS mitigation lab container makes the following assumptions:
