@@ -25,8 +25,10 @@ import pytest
 
 from carthage.dependency_injection import InjectionKey
 from carthage.modeling import CarthageLayout
+from carthage.network import V4Config
 from python.topology import (
     RouterModel,
+    _podman_v4_config,
     build_router,
     build_routers,
     current_topology,
@@ -169,6 +171,8 @@ def test_router_resolves_networking_at_runtime(injector, loop, transit_address):
         expected_gw = ipaddress.ip_address(int(net.network_address) + 1)
         assert link.merged_v4_config.address == expected_gw
         assert link.merged_v4_config.dhcp is False
+        assert link.net.v4_config.metric == 200
+        assert link.merged_v4_config.metric == 200
         # A persistent MAC was assigned.
         assert link.mac
 
