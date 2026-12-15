@@ -137,6 +137,7 @@ def load_topology(topology_locals: dict, *, injector: Injector):
             network=subnet,
             dhcp=True,
             gateway=gateway,
+            metric=200,
             pool=(low, high),
             dns_servers=('10.20.100.250',),
             domains='whs.local',
