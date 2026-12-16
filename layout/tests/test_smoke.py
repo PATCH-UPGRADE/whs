@@ -2,9 +2,10 @@ import io
 from pathlib import Path
 
 from fastapi.testclient import TestClient
+import pytest
 import yaml
 
-from python.models import ContainerImage, Device, ModelStore, VmImage
+from python.models import NIC, ContainerImage, Device, ModelStore, VmImage
 from python.topology import RouterModel, load_topologies
 from carthage.modeling import NetworkModel
 from carthage.dependency_injection import InjectionKey, AsyncInjector
@@ -301,3 +302,22 @@ def test_build_layout_uses_current_topology_setting(loop, injector):
                 f"{topology_name}: default network")
         finally:
             layout.injector.close()
+
+def test_import_yaml_rejected_conflict_leaves_store_unchanged(model_store):
+    model_store.store_synchronize(Device(
+        name="apiprobe", type="bareMetal",
+        nics=[NIC(interface_name="eth0", dhcp=False,
+                  ipv4_address="10.20.100.230", mac_address="02:00:0a:14:64:e6")]))
+    model_store.save()
+    before = set(model_store.devices)
+
+    conflicting_ip = yaml.safe_dump({"devices": {"importedprobe": {
+        "name": "importedprobe", "type": "bareMetal",
+        "nics": [{"interface_name": "eth0", "dhcp": False,
+                  "ipv4_address": "10.20.100.230", "mac_address": "02:00:0a:14:64:e7"}],
+    }}})
+    with pytest.raises(ValueError, match="IPv4 address 10.20.100.230"):
+        model_store.import_yaml(conflicting_ip)
+
+    assert set(model_store.devices) == before
+    model_store.save()  # still consistent, so this does not raise

@@ -11,10 +11,14 @@ tester01:
   disk_controller: virtio
   display: false
   vm_image_id: debian_arm
-  dhcp: true
-  mac_address: null
-  ipv4_manual: null
-  gateway: null
+  nics:
+  - interface_name: eth0
+    description: ''
+    dhcp: true
+    mac_address: null
+    ipv4_address: null
+    gateway: null
+    network: null
   dns_servers: []
 tester02:
   name: tester02
@@ -30,8 +34,12 @@ tester02:
   display: false
   vm_image_id: null
   container_image_id: ae2ca98222e3461f908accaf9ea7fd1a
-  dhcp: true
-  mac_address: null
-  ipv4_manual: null
-  gateway: null
+  nics:
+  - interface_name: eth0
+    description: ''
+    dhcp: true
+    mac_address: null
+    ipv4_address: null
+    gateway: null
+    network: null
   dns_servers: []

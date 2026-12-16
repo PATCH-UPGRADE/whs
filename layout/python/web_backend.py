@@ -29,6 +29,7 @@ from carthage import (
 from carthage.modeling import CarthageLayout
 from carthage.dependency_injection import instantiation_roots
 
+from .topology import load_topologies
 from .serial_console_session_manager import SerialConsoleSessionManager
 from .models import *
 from .dynamic_models import FrontendDeploymentResult, map_deployment_result
@@ -128,6 +129,11 @@ def populate_one_device_image(device:Device, model_store:model_store_dependency)
 
 @api_v1.post('/devices')
 async def create_device(device:Device, request:Request, model_store:model_store_dependency):
+    try:
+        model_store.check_device(device)
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc))
+
     model_store.store_synchronize(device)
     model_store.save()
     asyncio.ensure_future(regenerate_layout(request))
@@ -136,6 +142,13 @@ async def create_device(device:Device, request:Request, model_store:model_store_
 async def update_device(device_id:str, device:Device, request:Request, model_store:model_store_dependency):
     if not device_id in model_store.devices:
         raise HTTPException(status_code=404, detail="Device not found")
+
+    device.id = device_id
+
+    try:
+        model_store.check_device(device)
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc))
 
     model_store.store_synchronize(device)
     model_store.save()
@@ -208,6 +221,19 @@ async def set_current_topology(
     model_store.save()
     asyncio.ensure_future(regenerate_layout(request))
     return JSONResponse(content={"message": "Success"})
+
+class TopologyNetworks(BaseModel):
+    default_network: str | None
+    networks: list[str]
+
+@api_v1.get('/current_topology/networks')
+async def get_current_topology_networks(request: Request, model_store: model_store_dependency) -> TopologyNetworks:
+    name = model_store.settings.current_topology
+    plugin = request.app.state.injector.get_instance(InjectionKey(CarthagePlugin, name='whs'))
+    topology = next((t for t in load_topologies(plugin) if t['name'] == name), None)
+    if topology is None:
+        raise HTTPException(status_code=404, detail=f'Unknown topology {name!r}')
+    return TopologyNetworks(default_network=topology.get('default_network'), networks=list(topology['networks']))
 
 @api_v1.post('/models/import')
 async def import_models(

@@ -1,7 +1,8 @@
 from __future__ import annotations # At least until python3.14
 from functools import wraps
+from ipaddress import IPv4Address
 from typing import Any, Callable, Literal, Optional, ClassVar, TypeVar
-from pydantic import  ConfigDict, Field, IPvAnyAddress, model_serializer, model_validator, BaseModel
+from pydantic import  ConfigDict, Field, IPvAnyAddress, field_serializer, model_serializer, model_validator, BaseModel
 from pathlib import Path
 import yaml
 from uuid import uuid4
@@ -189,7 +190,7 @@ class ModelStore(PydanticSyncStoreRegistry):
             default_flow_style=False,
         )
 
-    def import_yaml(self, yaml_data: str) -> 'ModelStore':
+    def apply_import_yaml(self, yaml_data: str) -> 'ModelStore':
         raw_data = yaml.safe_load(yaml_data)
         if raw_data is None:
             return self
@@ -251,6 +252,17 @@ class ModelStore(PydanticSyncStoreRegistry):
         self.validate_references()
         return self
 
+    def import_yaml(self, yaml_data: str) -> 'ModelStore':
+        '''
+        Import exported YAML into this store, all or nothing.
+
+        The import is first applied to a scratch copy of the saved store, so a
+        rejected import (bad data, duplicate MAC/IP, missing image) leaves this
+        store untouched instead of half-merged.
+        '''
+        ModelStore(model_dir=self.model_dir).load().apply_import_yaml(yaml_data)
+        return self.apply_import_yaml(yaml_data)
+
     def get_device_vm_image(self, device: Device) -> Optional[VmImage]:
         '''Helper to get the actual VM image for a specific device.'''
         if not device.vm_image_id:
@@ -267,6 +279,31 @@ class ModelStore(PydanticSyncStoreRegistry):
         '''Helper to get actual images for a specific device.'''
         return self.get_device_vm_image(device), self.get_device_container_image(device)
     
+
+    @staticmethod
+    def _raise_on_nic_conflicts(devices) -> None:
+        '''Raise ValueError if two NICs share a MAC address or a static IPv4 address.'''
+        owners: dict[tuple[str, str], str] = {}
+        problems = []
+        for device in devices:
+            for nic in device.nics:
+                owner = f"{device.name} {nic.interface_name}"
+                for kind, value in (('MAC address', nic.mac_address and nic.mac_address.lower()),
+                                    ('IPv4 address', nic.ipv4_address and str(nic.ipv4_address))):
+                    if not value:
+                        continue
+                    if (kind, value) in owners:
+                        problems.append(f"{kind} {value} is used by both {owners[kind, value]} and {owner}")
+                    else:
+                        owners[kind, value] = owner
+        if problems:
+            raise ValueError('; '.join(problems))
+
+    def check_device(self, candidate: 'Device') -> None:
+        '''Raise ValueError if *candidate* would collide with another stored device.'''
+        others = [d for d in self.devices.values() if d.id != candidate.id]
+        self._raise_on_nic_conflicts([*others, candidate])
+
     def validate_references(self):
         '''
         Ensures any referenced VM images actually exist.
@@ -278,6 +315,9 @@ class ModelStore(PydanticSyncStoreRegistry):
             if device.container_image_id and device.container_image_id not in self.container_images:
                 image = self.resolve_image(device_type="container", image=device.container_image_id)
                 device.container_image_id = image.id
+
+        # avoid NIC IP or MAC collisions
+        self._raise_on_nic_conflicts(self.devices.values())
 
 
 register_synchronizables(ModelStore, SyncOwner)
@@ -296,6 +336,8 @@ __all__ = [
     'VmImage',
     'ContainerImage',
     'Device',
+    'DeviceWithImage',
+    'NIC',
     'Pcap',
     'GlobalSettings',
     'ModelStore',
@@ -393,6 +435,49 @@ class ContainerImage(IdentifiedModel):
     description: str = Field(description='Description or tags', default='')
     version: str = Field(description='Version name or number or both', default='', max_length=24)
 
+
+class NIC(BaseModel):
+    model_config = default_model_config
+
+    interface_name: str = Field(pattern=r'^[a-z][a-z0-9]{0,14}$')
+    description: str = Field(description='Description or tags', default='')
+    mac_address: Optional[str] = Field(default=None, pattern=r'^([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$')
+    dhcp: bool = Field(description='Leave True to use DHCP. If a static is desired, set this to False and set ipv4_address, gateway, and device.dns_servers.', default=True)
+    ipv4_address: Optional[IPv4Address] = Field(description='Static IP address', default=None)
+    gateway: Optional[IPv4Address] = Field(description='Default gateway', default=None)
+
+    network: Optional[str] = Field(
+        default=None,
+        description=(
+            'Name of the network segment this NIC attaches to, as listed under '
+            '"networks" for the current topology in topology.yml. '
+            "If unset, the topology's default network is used."
+        ),
+    )
+
+    @model_validator(mode='after')
+    def check_addressing(self):
+        if self.dhcp:
+            if self.ipv4_address is not None or self.gateway is not None:
+                raise ValueError(
+                    'ipv4_address and gateway are only used when dhcp is False; '
+                    'clear them or set dhcp to False')
+        else:
+            if self.ipv4_address is None:
+                raise ValueError('ipv4_address is required when dhcp is False')
+
+        if self.gateway is not None and self.ipv4_address is None:
+            raise ValueError('gateway requires ipv4_address')
+
+        return self
+    
+    @field_serializer('ipv4_address', 'gateway')
+    def serialize_ip(self, value):
+        return None if value is None else str(value)
+
+def _default_nic():
+    return [NIC(interface_name='eth0', description='Default eth0 NIC')]
+
 class Device(IdentifiedModel):
     model_config = default_model_config
     id: str = Field(default_factory=lambda: uuid4().hex)
@@ -414,10 +499,7 @@ class Device(IdentifiedModel):
     vm_image_id: Optional[str] = Field(description='The id of an existing VM image', default=None)
     container_image_id: Optional[str] = Field(description='The id of an existing container image. Alternatively, specifying an image:tag or image URI will create the image for you.', default=None)
 
-    dhcp: bool = Field(description='Leave True to use DHCP. If a static is desired, set this to False and set ipv4_manual, gateway, and dns_servers.', default=True)
-    mac_address: Optional[str] = Field(description='Hardware MAC address', default=None, pattern=r"^([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$")
-    ipv4_manual: Optional[IPvAnyAddress] = Field(description='Static IP address', default=None)
-    gateway: Optional[IPvAnyAddress] = Field(description='Default gateway', default=None)
+    nics: list[NIC] = Field(default_factory=_default_nic, description='Network interface card. Defaults to one DHCP NIC (eth0) on the default network when omitted.')
     dns_servers: list[IPvAnyAddress] = Field(default_factory=list)
 
     @model_serializer(mode='wrap')
@@ -452,6 +534,25 @@ class Device(IdentifiedModel):
             data['container_image_id'] = store.resolve_image(device_type='container', image=data['container_image']).id
             del data['container_image']
         return data
+
+    @model_validator(mode='after')
+    def enforce_unique_nic_fields(self):
+        names = [nic.interface_name for nic in self.nics]
+        mac_addresses = [nic.mac_address.lower() for nic in self.nics if nic.mac_address]
+
+        name_dupes = sorted({n for n in names if names.count(n) > 1})
+        mac_dupes = sorted({m for m in mac_addresses if mac_addresses.count(m) > 1})
+
+        if name_dupes:
+            raise ValueError(f"Device '{self.name}' has duplicate NIC interface names: {name_dupes}")
+        if mac_dupes:
+            raise ValueError(f"Device '{self.name}' has duplicate NIC mac addresses: {mac_dupes}")
+
+        return self
+
+    @field_serializer('dns_servers')
+    def serialize_dns_servers(self, value):
+        return [str(v) for v in value]
 
 # Frontend will basically always want the device with image so this is the intermediate class to faciliate that
 class DeviceWithImage(Device):

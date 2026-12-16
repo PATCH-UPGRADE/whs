@@ -1,14 +1,17 @@
 import os
 import socket
 from types import SimpleNamespace
+import pytest
 
 from fastapi.testclient import TestClient
 from starlette.testclient import WebSocketDenialResponse
 
 from carthage import InjectionKey
 from carthage.modeling import MachineModel
+import yaml
 
 from python import web_backend
+from python.models import NIC, Device
 
 '''
 Web backend tests that tend to mock resources and do not require sudo to run.
@@ -236,3 +239,157 @@ def test_put_current_topology_rejects_missing_field(app, monkeypatch):
     response = client.put("/api/v1/current_topology", json={})
 
     assert response.status_code == 422
+
+
+@pytest.fixture
+def device_client(app, monkeypatch):
+    '''A TestClient whose device mutations do not rebuild the layout in the background.'''
+    def discard_background_task(coro):
+        coro.close()
+        return None
+
+    monkeypatch.setattr(web_backend.asyncio, "ensure_future", discard_background_task)
+    return TestClient(app)
+
+
+def _static_device(name, address, mac):
+    return Device(
+        name=name,
+        type="bareMetal",
+        nics=[NIC(interface_name="eth0", dhcp=False, ipv4_address=address, mac_address=mac)],
+    )
+
+
+def _body(name, address, mac, description=""):
+    '''Request body as the frontend sends it: no ``id``.'''
+    return {
+        "name": name,
+        "type": "bareMetal",
+        "description": description,
+        "nics": [{
+            "interface_name": "eth0",
+            "dhcp": False,
+            "ipv4_address": address,
+            "mac_address": mac,
+        }],
+    }
+
+
+def _devices_named(model_store, name):
+    return [d for d in model_store.devices.values() if d.name == name]
+
+
+def test_update_device_without_id_updates_in_place(device_client, model_store):
+    device = _static_device("apiprobe", "10.20.100.230", "02:00:0a:14:64:e6")
+    model_store.store_synchronize(device)
+    count = len(model_store.devices)
+
+    # The NIC is unchanged, so this also checks the device does not conflict with itself.
+    response = device_client.put(
+        f"/api/v1/devices/{device.id}",
+        json=_body("apiprobe", "10.20.100.230", "02:00:0a:14:64:e6", description="edited"),
+    )
+
+    assert response.status_code == 200, response.text
+    assert len(model_store.devices) == count
+    assert [d.id for d in _devices_named(model_store, "apiprobe")] == [device.id]
+    assert model_store.devices[device.id].description == "edited"
+
+
+def test_update_device_body_id_is_ignored(device_client, model_store):
+    device = _static_device("apiprobe", "10.20.100.230", "02:00:0a:14:64:e6")
+    model_store.store_synchronize(device)
+
+    body = _body("apiprobe", "10.20.100.230", "02:00:0a:14:64:e6", description="edited")
+    body["id"] = "not-the-url-id"
+    response = device_client.put(f"/api/v1/devices/{device.id}", json=body)
+
+    assert response.status_code == 200, response.text
+    assert "not-the-url-id" not in model_store.devices
+    assert model_store.devices[device.id].description == "edited"
+
+
+def test_update_unknown_device_is_404(device_client, model_store):
+    count = len(model_store.devices)
+
+    response = device_client.put(
+        "/api/v1/devices/does-not-exist",
+        json=_body("ghost", "10.20.100.231", "02:00:0a:14:64:e7"),
+    )
+
+    assert response.status_code == 404
+    assert len(model_store.devices) == count
+
+
+@pytest.mark.parametrize("address, mac, conflict", [
+    ("10.20.100.230", "02:00:0a:14:64:e7", "IPv4 address 10.20.100.230"),
+    ("10.20.100.231", "02:00:0A:14:64:E6", "MAC address 02:00:0a:14:64:e6"),  # case-insensitive
+])
+def test_create_device_conflict_is_409(device_client, model_store, address, mac, conflict):
+    model_store.store_synchronize(_static_device("apiprobe", "10.20.100.230", "02:00:0a:14:64:e6"))
+    count = len(model_store.devices)
+
+    response = device_client.post("/api/v1/devices", json=_body("apiprobe2", address, mac))
+
+    assert response.status_code == 409
+    assert conflict in response.json()["detail"]
+    assert len(model_store.devices) == count
+    assert _devices_named(model_store, "apiprobe2") == []
+
+
+@pytest.mark.parametrize("address, mac, conflict", [
+    ("10.20.100.230", "02:00:0a:14:64:e7", "IPv4 address 10.20.100.230"),
+    ("10.20.100.231", "02:00:0a:14:64:e6", "MAC address 02:00:0a:14:64:e6"),
+])
+def test_update_device_conflict_is_409(device_client, model_store, address, mac, conflict):
+    model_store.store_synchronize(_static_device("apiprobe", "10.20.100.230", "02:00:0a:14:64:e6"))
+    other = _static_device("apiprobe2", "10.20.100.231", "02:00:0a:14:64:e7")
+    model_store.store_synchronize(other)
+
+    response = device_client.put(f"/api/v1/devices/{other.id}", json=_body("apiprobe2", address, mac))
+
+    assert response.status_code == 409
+    assert conflict in response.json()["detail"]
+    stored = model_store.devices[other.id]
+    assert str(stored.nics[0].ipv4_address) == "10.20.100.231"
+    assert stored.nics[0].mac_address == "02:00:0a:14:64:e7"
+
+def test_import_with_conflicting_address_is_rejected_cleanly(device_client, model_store):
+    existing = _static_device("apiprobe", "10.20.100.230", "02:00:0a:14:64:e6")
+    model_store.store_synchronize(existing)
+    model_store.save()
+    count = len(model_store.devices)
+    topology = model_store.settings.current_topology
+    other_topology = "Flat /24" if topology == "Small Hospital" else "Small Hospital"
+
+    exported = yaml.safe_dump({
+        "settings": {"current_topology": other_topology},
+        "devices": {
+            "importedprobe": {
+                "name": "importedprobe",
+                "type": "bareMetal",
+                "nics": [{
+                    "interface_name": "eth0",
+                    "dhcp": False,
+                    "ipv4_address": "10.20.100.230",
+                    "mac_address": "02:00:0a:14:64:e7",
+                }],
+            },
+        },
+    })
+    response = device_client.post(
+        "/api/v1/models/import",
+        files={"file": ("import.yml", exported, "application/x-yaml")},
+    )
+
+    assert response.status_code == 400
+    assert "IPv4 address 10.20.100.230" in response.json()["detail"]
+    # Nothing from the rejected import was applied.
+    assert len(model_store.devices) == count
+    assert "importedprobe" not in model_store.devices
+    assert model_store.settings.current_topology == topology
+
+    # The store is still usable afterwards.
+    response = device_client.post(
+        "/api/v1/devices", json=_body("apiprobe2", "10.20.100.231", "02:00:0a:14:64:e8"))
+    assert response.status_code == 200, response.text
