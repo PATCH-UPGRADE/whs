@@ -141,7 +141,7 @@ const buildCytoscapeElements = (
       elements.push({
         data: {
           id: device.id,
-          label: `${device.name} (${device.dhcp ? "DHCP" : "Static"})`,
+          label: `${device.name} (${device.nics?.every((nic) => nic?.dhcp) ? "DHCP" : "Static"})`,
           type: "device",
         },
         classes: `device ${device.enabled_for_deployment ? "" : "disabled"}`,

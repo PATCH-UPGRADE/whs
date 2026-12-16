@@ -66,7 +66,6 @@ export class Device extends PersistentSynchronizable {
   enabled_for_deployment!: boolean;
   type!: "vm" | "container" | "bareMetal";
   cloud_init!: boolean;
-  dhcp!: boolean;
 
   // Optional/common fields
   description?: string | null;
@@ -80,14 +79,26 @@ export class Device extends PersistentSynchronizable {
   display?: boolean;
 
   // Network configuration
-  mac_address: string | null = null;
-  ipv4_manual: string | null = null;
-  gateway: string | null = null;
   dns_servers: string[] = [];
 
   // Relationships created by relationship() below
   declare vm_image: VmImage | undefined;
   declare container_image: ContainerImage | undefined;
+  nics:
+    | (
+        | {
+            name?: string | undefined;
+            description?: string | undefined;
+            interface_name?: string | undefined;
+            dhcp?: boolean | undefined;
+            mac_address?: string | undefined;
+            ipv4_address?: string | undefined;
+            gateway?: string | undefined;
+            network?: string | undefined;
+          }
+        | undefined
+      )[]
+    | undefined;
 }
 
 // ============================================================================
