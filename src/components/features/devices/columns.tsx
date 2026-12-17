@@ -152,21 +152,12 @@ export const columns: ColumnDef<Device>[] = [
     accessorKey: "enabled_for_deployment",
     meta: { title: "enabled_for_deployment" },
     header: "Enabled",
-    cell: ({ row }) => {
-      if (!row.original.enabled_for_deployment) {
-        return (
-          <span className="inline-flex rounded-full bg-red-300/30 px-2 py-1 text-sm font-medium text-red-900">
-            Disabled
-          </span>
-        );
-      }
-
-      return (
-        <span className="inline-flex rounded-full bg-green-300/30 px-2 py-1 text-sm font-medium text-green-900">
-          Enabled
-        </span>
-      );
-    },
+    cell: ({ row }) =>
+      row.original.enabled_for_deployment ? (
+        <Badge variant="green">Enabled</Badge>
+      ) : (
+        <Badge variant="disabled">Disabled</Badge>
+      ),
   },
   {
     id: "actions",

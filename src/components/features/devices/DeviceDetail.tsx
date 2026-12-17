@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useParams } from "@tanstack/react-router";
 import { Braces, ScreenShare, SlashIcon, SquareTerminal } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { Badge } from "@/components/ui/badge";
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -121,9 +122,9 @@ export const DeviceDetail = () => {
           <span className="font-bold">Device Name:</span> {deviceData.name}
           {isImagePending && (
             <a href={"/images"}>
-              <span className="inline-flex rounded-full bg-amber-100 ml-2 px-2 py-1 text-xs font-medium text-amber-900">
-                Pending image upload
-              </span>
+              <Badge variant="orange" className="ml-2">
+                Pending Upload
+              </Badge>
             </a>
           )}
         </div>
