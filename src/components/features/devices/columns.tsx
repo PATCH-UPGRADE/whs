@@ -1,10 +1,12 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import type { ColumnDef } from "@tanstack/react-table";
+import { useEntangledObject, useEntangledValue } from "entanglement-react";
 import { SquarePen, TrashIcon } from "lucide-react";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { useForm } from "react-hook-form";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import type { Device } from "@/models";
+import { type Device, VmImage } from "@/models";
 import { DeviceCreateUpdateModal } from "./Devices";
 import { useDeleteDevice, useUpdateDevice } from "./hooks";
 import {
@@ -13,6 +15,12 @@ import {
   DeviceType,
   deviceInputSchema,
 } from "./types";
+
+const VM_IMAGE_STATUS = {
+  missing: { label: "Image field not set", variant: "red" },
+  pending: { label: "Pending Upload", variant: "orange" },
+  uploaded: { label: "Uploaded", variant: "green" },
+} as const;
 
 export const columns: ColumnDef<Device>[] = [
   // {
@@ -112,51 +120,44 @@ export const columns: ColumnDef<Device>[] = [
     meta: { title: "pending" },
     header: "VM Image Status",
     cell: ({ row }) => {
-      if (row.original.type !== DeviceType.vm) {
-        return;
-      }
+      const device = useEntangledObject(row.original) ?? row.original;
+      const imageId = device.vm_image_id;
 
-      const image = row.original.vm_image;
-      if (!image) {
-        return (
-          <span className="inline-flex rounded-full bg-red-300/30 px-2 py-1 text-sm font-medium text-red-900">
-            Image field not set
-          </span>
-        );
-      } else if (image.pending) {
-        return (
-          <span className="inline-flex rounded-full bg-amber-100 px-2 py-1 text-sm font-medium text-amber-900">
-            Pending Upload
-          </span>
-        );
-      }
+      // Return a string: the image is updated in place, so comparing objects would miss changes
+      const selectStatus = useCallback(
+        (images: typeof VmImage.syncStorageMap) => {
+          const image = imageId
+            ? (images.get(imageId) as VmImage | undefined)
+            : undefined;
 
-      return (
-        <span className="inline-flex rounded-full bg-green-300/30 px-2 py-1 text-sm font-medium text-green-900">
-          Uploaded
-        </span>
+          if (!image) {
+            return "missing";
+          }
+
+          return image.pending ? "pending" : "uploaded";
+        },
+        [imageId],
       );
+
+      const status = useEntangledValue(VmImage, selectStatus);
+      if (device.type !== DeviceType.vm || !status) {
+        return null;
+      }
+
+      const { label, variant } = VM_IMAGE_STATUS[status];
+      return <Badge variant={variant}>{label}</Badge>;
     },
   },
   {
     accessorKey: "enabled_for_deployment",
     meta: { title: "enabled_for_deployment" },
     header: "Enabled",
-    cell: ({ row }) => {
-      if (!row.original.enabled_for_deployment) {
-        return (
-          <span className="inline-flex rounded-full bg-red-300/30 px-2 py-1 text-sm font-medium text-red-900">
-            Disabled
-          </span>
-        );
-      }
-
-      return (
-        <span className="inline-flex rounded-full bg-green-300/30 px-2 py-1 text-sm font-medium text-green-900">
-          Enabled
-        </span>
-      );
-    },
+    cell: ({ row }) =>
+      row.original.enabled_for_deployment ? (
+        <Badge variant="green">Enabled</Badge>
+      ) : (
+        <Badge variant="disabled">Disabled</Badge>
+      ),
   },
   {
     id: "actions",
