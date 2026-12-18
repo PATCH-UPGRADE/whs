@@ -24,10 +24,14 @@ devices:
     disk: 20
     disk_controller: virtio
     display: false
-    dhcp: true
-    mac_address: null
-    ipv4_manual: null
-    gateway: null
+    container_image_id: null
+    nics:
+    - interface_name: eth0
+      description: ''
+      mac_address: null
+      ipv4_address: null
+      gateway: null
+      network: null
     dns_servers: []
     container_image_id: null
     vm_image:
@@ -48,10 +52,13 @@ devices:
     display: false
     vm_image_id: null
     container_image: docker.io/library/nginx:latest
-    dhcp: true
-    mac_address: null
-    ipv4_manual: null
-    gateway: null
+    nics:
+    - interface_name: eth0
+      description: ''
+      mac_address: null
+      ipv4_address: null
+      gateway: null
+      network: null
     dns_servers: []
   container01:
     name: container01
@@ -66,10 +73,13 @@ devices:
     disk_controller: virtio
     display: false
     vm_image_id: null
-    dhcp: true
-    mac_address: null
-    ipv4_manual: null
-    gateway: null
+    nics:
+    - interface_name: eth0
+      description: Default eth0 NIC
+      mac_address: null
+      ipv4_address: null
+      gateway: null
+      network: null
     dns_servers: []
     container_image: nginx:latest
 pcaps: {}
