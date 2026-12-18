@@ -100,12 +100,7 @@ export const DeviceCreateUpdateModal = ({
   });
 
   const onSubmit = (values: DeviceFormValues) => {
-    // The DHCP toggle is hidden for now: a NIC is static exactly when it
-    // has an address.
-    handleCreate({
-      ...values,
-      nics: values.nics.map((nic) => ({ ...nic, dhcp: !nic.ipv4_address })),
-    });
+    handleCreate(values);
   };
 
   const _fields = useFieldArray({
@@ -580,7 +575,6 @@ export const DeviceCreateUpdateModal = ({
                       append({
                         interface_name: `eth${n}`,
                         description: "",
-                        dhcp: true,
                         mac_address: undefined,
                         ipv4_address: undefined,
                         gateway: undefined,
@@ -819,7 +813,6 @@ export const DevicesContainer = () => {
         {
           description: "",
           interface_name: "eth0",
-          dhcp: true,
           mac_address: null,
           ipv4_address: null,
           gateway: null,

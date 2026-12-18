@@ -69,7 +69,6 @@ afterEach(() => {
 const nic = (interface_name: string, extra: Partial<NIC> = {}): NIC => ({
   interface_name,
   description: "",
-  dhcp: true,
   mac_address: null,
   ipv4_address: null,
   gateway: null,
@@ -221,7 +220,6 @@ describe("device form NICs", () => {
 
     expect(await submittedNics(onSubmit)).toEqual([
       nic("eth0", {
-        dhcp: false,
         ipv4_address: "10.20.100.50",
         gateway: "10.20.100.1",
       }),
@@ -282,9 +280,7 @@ describe("device form NICs", () => {
     ["IPv4 Address", "10.0.0.999"],
     ["Default Gateway", "fe80::1"],
   ])("marks a malformed %s as invalid", async (label, value) => {
-    const onSubmit = renderForm([
-      nic("eth0", { dhcp: false, ipv4_address: "10.0.0.5" }),
-    ]);
+    const onSubmit = renderForm([nic("eth0", { ipv4_address: "10.0.0.5" })]);
 
     type(label, value);
     await expectRejected(onSubmit);
@@ -301,7 +297,6 @@ describe("editing a device", () => {
   it("edits the first NIC and keeps the others", async () => {
     const nics = [
       nic("eth0", {
-        dhcp: false,
         ipv4_address: "10.20.100.50",
         mac_address: "02:00:00:00:00:01",
       }),
@@ -370,7 +365,6 @@ describe("editing a device", () => {
       container_image_id: "nginx:latest",
       nics: [
         nic("eth0", {
-          dhcp: false,
           ipv4_address: "10.20.100.50",
           gateway: "10.20.100.254",
         }),

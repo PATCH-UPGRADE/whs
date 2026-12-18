@@ -84,11 +84,6 @@ export const columns: ColumnDef<Device>[] = [
   //   header: "Container Image ID",
   // },
   // {
-  //   accessorKey: "dhcp",
-  //   meta: { title: "dhcp" },
-  //   header: "DHCP",
-  // },
-  // {
   //   accessorKey: "mac_address",
   //   meta: { title: "mac_address" },
   //   header: "MAC Address",

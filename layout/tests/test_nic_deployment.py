@@ -78,14 +78,12 @@ def two_nic_container_device():
             NIC(
                 interface_name='eth0',
                 network='hospital_floor',
-                dhcp=False,
                 ipv4_address='10.20.100.220',
                 mac_address=ETH0_MAC,
             ),
             NIC(
                 interface_name='eth1',
                 network='servers',
-                dhcp=False,
                 ipv4_address='10.20.107.220',
                 mac_address=ETH1_MAC,
             ),
@@ -104,14 +102,12 @@ def two_nic_vm():
             NIC(
                 interface_name='eth0',
                 network='hospital_floor',
-                dhcp=False,
                 ipv4_address='10.20.100.221',
                 mac_address=VM_ETH0_MAC,
             ),
             NIC(
                 interface_name='eth1',
                 network='servers',
-                dhcp=False,
                 ipv4_address='10.20.107.221',
                 mac_address=VM_ETH1_MAC,
             ),

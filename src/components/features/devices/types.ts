@@ -33,7 +33,6 @@ export const nicSchema = z
   .object({
     interface_name: z.string().regex(/^[a-z][a-z0-9]{0,14}$/),
     description: z.string(),
-    dhcp: z.boolean(),
     mac_address: z
       .string()
       .regex(/^([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$/)

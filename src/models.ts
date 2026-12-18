@@ -90,7 +90,6 @@ export class Device extends PersistentSynchronizable {
             name?: string | undefined;
             description?: string | undefined;
             interface_name?: string | undefined;
-            dhcp?: boolean | undefined;
             mac_address?: string | undefined;
             ipv4_address?: string | undefined;
             gateway?: string | undefined;

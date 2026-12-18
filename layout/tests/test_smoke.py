@@ -40,7 +40,6 @@ def test_whs_network_model_synchronizes_into_registry(injector, loop, entangleme
         class net(WhsNetworkModel):
             v4_config = V4Config(
                 network='10.20.100.0/24',
-                dhcp=False,
                 pool=('10.20.100.10', '10.20.100.200'),
                 gateway='10.20.100.1',
             )
@@ -306,15 +305,13 @@ def test_build_layout_uses_current_topology_setting(loop, injector):
 def test_import_yaml_rejected_conflict_leaves_store_unchanged(model_store):
     model_store.store_synchronize(Device(
         name="apiprobe", type="bareMetal",
-        nics=[NIC(interface_name="eth0", dhcp=False,
-                  ipv4_address="10.20.100.230", mac_address="02:00:0a:14:64:e6")]))
+        nics=[NIC(interface_name="eth0", ipv4_address="10.20.100.230", mac_address="02:00:0a:14:64:e6")]))
     model_store.save()
     before = set(model_store.devices)
 
     conflicting_ip = yaml.safe_dump({"devices": {"importedprobe": {
         "name": "importedprobe", "type": "bareMetal",
-        "nics": [{"interface_name": "eth0", "dhcp": False,
-                  "ipv4_address": "10.20.100.230", "mac_address": "02:00:0a:14:64:e7"}],
+        "nics": [{"interface_name": "eth0", "ipv4_address": "10.20.100.230", "mac_address": "02:00:0a:14:64:e7"}],
     }}})
     with pytest.raises(ValueError, match="IPv4 address 10.20.100.230"):
         model_store.import_yaml(conflicting_ip)

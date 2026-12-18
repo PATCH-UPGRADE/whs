@@ -28,7 +28,6 @@ devices:
     nics:
     - interface_name: eth0
       description: ''
-      dhcp: true
       mac_address: null
       ipv4_address: null
       gateway: null
@@ -56,7 +55,6 @@ devices:
     nics:
     - interface_name: eth0
       description: ''
-      dhcp: true
       mac_address: null
       ipv4_address: null
       gateway: null
@@ -78,7 +76,6 @@ devices:
     nics:
     - interface_name: eth0
       description: Default eth0 NIC
-      dhcp: true
       mac_address: null
       ipv4_address: null
       gateway: null

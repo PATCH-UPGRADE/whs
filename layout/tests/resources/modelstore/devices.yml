@@ -14,7 +14,6 @@ tester01:
   nics:
   - interface_name: eth0
     description: ''
-    dhcp: true
     mac_address: null
     ipv4_address: null
     gateway: null
@@ -37,7 +36,6 @@ tester02:
   nics:
   - interface_name: eth0
     description: ''
-    dhcp: true
     mac_address: null
     ipv4_address: null
     gateway: null

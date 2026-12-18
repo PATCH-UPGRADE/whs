@@ -10,7 +10,6 @@ import {
 const nic = (overrides = {}) => ({
   interface_name: "eth0",
   description: "",
-  dhcp: true,
   ...overrides,
 });
 
@@ -39,10 +38,10 @@ const messages = (result: {
 describe("nicSchema addressing rules", () => {
   it.each([
     ["DHCP with no address", nic()],
-    ["static with an address", nic({ dhcp: false, ipv4_address: "10.0.0.5" })],
+    ["static with an address", nic({ ipv4_address: "10.0.0.5" })],
     [
       "static with address and gateway",
-      nic({ dhcp: false, ipv4_address: "10.0.0.5", gateway: "10.0.0.1" }),
+      nic({ ipv4_address: "10.0.0.5", gateway: "10.0.0.1" }),
     ],
   ])("accepts %s", (_, value) => {
     expect(nicSchema.safeParse(value).success).toBe(true);

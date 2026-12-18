@@ -442,8 +442,7 @@ class NIC(BaseModel):
     interface_name: str = Field(pattern=r'^[a-z][a-z0-9]{0,14}$')
     description: str = Field(description='Description or tags', default='')
     mac_address: Optional[str] = Field(default=None, pattern=r'^([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$')
-    dhcp: bool = Field(description='Leave True to use DHCP. If a static is desired, set this to False and set ipv4_address, gateway, and device.dns_servers.', default=True)
-    ipv4_address: Optional[IPv4Address] = Field(description='Static IP address', default=None)
+    ipv4_address: Optional[IPv4Address] = Field(description='Static IP address. Leave unset to use DHCP.', default=None)
     gateway: Optional[IPv4Address] = Field(description='Default gateway', default=None)
 
     network: Optional[str] = Field(
@@ -457,15 +456,6 @@ class NIC(BaseModel):
 
     @model_validator(mode='after')
     def check_addressing(self):
-        if self.dhcp:
-            if self.ipv4_address is not None or self.gateway is not None:
-                raise ValueError(
-                    'ipv4_address and gateway are only used when dhcp is False; '
-                    'clear them or set dhcp to False')
-        else:
-            if self.ipv4_address is None:
-                raise ValueError('ipv4_address is required when dhcp is False')
-
         if self.gateway is not None and self.ipv4_address is None:
             raise ValueError('gateway requires ipv4_address')
 
@@ -499,7 +489,7 @@ class Device(IdentifiedModel):
     vm_image_id: Optional[str] = Field(description='The id of an existing VM image', default=None)
     container_image_id: Optional[str] = Field(description='The id of an existing container image. Alternatively, specifying an image:tag or image URI will create the image for you.', default=None)
 
-    nics: list[NIC] = Field(default_factory=_default_nic, description='Network interface card. Defaults to one DHCP NIC (eth0) on the default network when omitted.')
+    nics: list[NIC] = Field(default_factory=_default_nic, description='Network interface card. Defaults to one NIC (eth0) addressed by DHCP on the default network when omitted.')
     dns_servers: list[IPvAnyAddress] = Field(default_factory=list)
 
     @model_serializer(mode='wrap')

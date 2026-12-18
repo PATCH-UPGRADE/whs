@@ -22,7 +22,7 @@ DEFAULT_NET = 'hospital_floor'
  
 def _dev(name, mac=None, ip=None):
     return Device(name=name, type='vm', nics=[NIC(
-        interface_name='eth0', mac_address=mac, dhcp=ip is None, ipv4_address=ip)])
+        interface_name='eth0', mac_address=mac, ipv4_address=ip)])
 
 
 @pytest.mark.parametrize('first, second, message', [
@@ -57,7 +57,6 @@ def test_save_refuses_a_store_with_colliding_nics(model_store):
 
 def test_nic_defaults_to_dhcp_without_addressing():
     nic = NIC(interface_name='eth0')
-    assert nic.dhcp is True
     assert nic.ipv4_address is None
     assert nic.gateway is None
     assert nic.mac_address is None
@@ -65,21 +64,9 @@ def test_nic_defaults_to_dhcp_without_addressing():
 
 
 def test_nic_static_address_is_accepted():
-    nic = NIC(interface_name='eth0', dhcp=False,
-              ipv4_address='10.20.100.50', gateway='10.20.100.1')
+    nic = NIC(interface_name='eth0', ipv4_address='10.20.100.50', gateway='10.20.100.1')
     assert nic.ipv4_address == IPv4Address('10.20.100.50')
     assert nic.gateway == IPv4Address('10.20.100.1')
-
-
-@pytest.mark.parametrize('kwargs, message', [
-    ({'dhcp': True, 'ipv4_address': '10.20.100.50'}, 'only used when dhcp is False'),
-    ({'dhcp': True, 'gateway': '10.20.100.1'}, 'only used when dhcp is False'),
-    ({'dhcp': False}, 'ipv4_address is required'),
-    ({'dhcp': False, 'gateway': '10.20.100.1'}, 'ipv4_address is required'),
-])
-def test_nic_rejects_inconsistent_addressing(kwargs, message):
-    with pytest.raises(ValidationError, match=message):
-        NIC(interface_name='eth0', **kwargs)
 
 
 @pytest.mark.parametrize('mac', ['not-a-mac', '00:11:22:33:44', '00-11-22-33-44-55', 'zz:11:22:33:44:55'])
@@ -105,8 +92,7 @@ def test_device_rejects_duplicate_interface_names():
 def test_device_accepts_multiple_nics_and_round_trips():
     device = Device(name='multinic', type='bareMetal', nics=[
         NIC(interface_name='eth0', network=DEFAULT_NET),
-        NIC(interface_name='eth1', network='servers', dhcp=False,
-            ipv4_address='10.20.107.9', mac_address='02:00:00:00:00:09'),
+        NIC(interface_name='eth1', network='servers', ipv4_address='10.20.107.9', mac_address='02:00:00:00:00:09'),
     ])
     again = Device.model_validate(device.model_dump(mode='json'))
     assert [n.interface_name for n in again.nics] == ['eth0', 'eth1']
@@ -118,7 +104,7 @@ def test_device_accepts_multiple_nics_and_round_trips():
 def test_device_defaults_to_single_dhcp_eth0():
     nics = Device(name='defaultnic', type='bareMetal').nics
     assert len(nics) == 1
-    assert (nics[0].interface_name, nics[0].dhcp, nics[0].network) == ('eth0', True, None)
+    assert (nics[0].interface_name, nics[0].ipv4_address, nics[0].network) == ('eth0', None, None)
 
 
 def test_device_default_nics_are_not_shared_between_instances():
@@ -227,8 +213,7 @@ def test_dhcp_nic_inherits_segment_addressing(injector, loop):
 
 
 def test_static_nic_gets_address_and_disables_dhcp(injector, loop):
-    nic = NIC(interface_name='eth0', network='servers', dhcp=False,
-              ipv4_address='10.20.107.42')
+    nic = NIC(interface_name='eth0', network='servers', ipv4_address='10.20.107.42')
     link = _resolved_links(injector, loop, _device('staticnic', 'bareMetal', nic))['staticnic']['eth0']
     v4 = link.merged_v4_config
     assert v4.dhcp is False
@@ -238,18 +223,15 @@ def test_static_nic_gets_address_and_disables_dhcp(injector, loop):
 
 
 def test_static_nic_explicit_gateway_wins(injector, loop):
-    nic = NIC(interface_name='eth0', network='servers', dhcp=False,
-              ipv4_address='10.20.107.42', gateway='10.20.107.254')
+    nic = NIC(interface_name='eth0', network='servers', ipv4_address='10.20.107.42', gateway='10.20.107.254')
     v4 = _resolved_links(injector, loop, _device('gwnic', 'bareMetal', nic))['gwnic']['eth0'].merged_v4_config
     assert v4.gateway == IPv4Address('10.20.107.254')
 
 def test_secondary_static_nic_has_no_default_route(injector, loop):
     device = _device(
         'twostatic', 'bareMetal',
-        NIC(interface_name='eth0', network='hospital_floor', dhcp=False,
-            ipv4_address='10.20.100.60'),
-        NIC(interface_name='eth1', network='servers', dhcp=False,
-            ipv4_address='10.20.107.60'),
+        NIC(interface_name='eth0', network='hospital_floor', ipv4_address='10.20.100.60'),
+        NIC(interface_name='eth1', network='servers', ipv4_address='10.20.107.60'),
     )
     links = _resolved_links(injector, loop, device)['twostatic']
     assert links['eth0'].merged_v4_config.gateway == IPv4Address('10.20.100.1')
@@ -258,7 +240,7 @@ def test_secondary_static_nic_has_no_default_route(injector, loop):
 def test_device_dns_servers_apply_to_static_nics(injector, loop):
     device = Device(
         name='dnsnic', type='bareMetal', dns_servers=['10.20.100.250'],
-        nics=[NIC(interface_name='eth0', dhcp=False, ipv4_address='10.20.100.61')])
+        nics=[NIC(interface_name='eth0', ipv4_address='10.20.100.61')])
     v4 = _resolved_links(injector, loop, device)['dnsnic']['eth0'].merged_v4_config
     assert [str(s) for s in v4.dns_servers] == ['10.20.100.250']
 
@@ -291,8 +273,7 @@ def test_device_with_nic_to_sync_is_json_serializable():
     '''Entanglement JSON-encodes to_sync() output, so IP addresses must be strings.'''
     device = Device(
         name='syncdev', type='bareMetal', dns_servers=['10.20.100.250'],
-        nics=[NIC(interface_name='eth0', dhcp=False,
-                  ipv4_address='10.20.100.50', gateway='10.20.100.1'),
+        nics=[NIC(interface_name='eth0', ipv4_address='10.20.100.50', gateway='10.20.100.1'),
               NIC(interface_name='eth1')])
 
     synced = json.loads(json.dumps(device.to_sync()))
@@ -306,8 +287,7 @@ def test_device_with_nic_to_sync_is_json_serializable():
 def test_container_nic_gateway_is_ignored(injector, loop):
     device = _device(
         'ctrgw', 'container',
-        NIC(interface_name='eth0', network='hospital_floor', dhcp=False,
-            ipv4_address='10.20.100.62', gateway='10.20.100.254'),
+        NIC(interface_name='eth0', network='hospital_floor', ipv4_address='10.20.100.62', gateway='10.20.100.254'),
         NIC(interface_name='eth1', network='servers'))
     links = _resolved_links(injector, loop, device)['ctrgw']
     # Containers always use their network's gateway; nothing is overridden or suppressed.

@@ -44,7 +44,7 @@ class DeviceNetworkConfig(NetworkConfigModel):
         fqdn = device.name if '.' in device.name else f'{device.name}.whs.local'
         for i, nic in enumerate(device.nics):
             network = nic.network if nic.network in self.topology_networks else 'default_network'
-            static = not nic.dhcp and nic.ipv4_address
+            static = nic.ipv4_address
             if device.type == 'container':
                 # Podman takes a gateway per network, never per container.
                 gateway = None

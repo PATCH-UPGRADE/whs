@@ -256,7 +256,7 @@ def _static_device(name, address, mac):
     return Device(
         name=name,
         type="bareMetal",
-        nics=[NIC(interface_name="eth0", dhcp=False, ipv4_address=address, mac_address=mac)],
+        nics=[NIC(interface_name="eth0", ipv4_address=address, mac_address=mac)],
     )
 
 
@@ -268,7 +268,6 @@ def _body(name, address, mac, description=""):
         "description": description,
         "nics": [{
             "interface_name": "eth0",
-            "dhcp": False,
             "ipv4_address": address,
             "mac_address": mac,
         }],
@@ -370,7 +369,6 @@ def test_import_with_conflicting_address_is_rejected_cleanly(device_client, mode
                 "type": "bareMetal",
                 "nics": [{
                     "interface_name": "eth0",
-                    "dhcp": False,
                     "ipv4_address": "10.20.100.230",
                     "mac_address": "02:00:0a:14:64:e7",
                 }],
