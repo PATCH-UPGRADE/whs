@@ -18,7 +18,7 @@ import {
 } from "@/components/ui/breadcrumb";
 import { Button } from "@/components/ui/button";
 import { Device, EntangledRouter, WhsEntangledNetwork } from "@/models";
-import { getCurrentTopology } from "./hooks";
+import { getCurrentTopology, getCurrentTopologyNetworks } from "./hooks";
 import {
   buildCytoscapeElements,
   TopologyCanvasEngine,
@@ -99,9 +99,19 @@ const NODE_STYLES = [
     },
   },
   {
-    selector: "node.disabled",
+    // The "Disabled Devices" group node
+    selector: "node.message.disabled",
     style: {
-      "background-color": "#d6d3d1",
+      shape: "round-rectangle" as const,
+      "background-color": "#f5f5f4",
+      "border-width": 2,
+      "border-style": "dashed" as const,
+      "border-color": "#a8a29e",
+      "border-opacity": 1,
+      color: "#57534e",
+      "font-size": 18,
+      "font-weight": "bold" as const,
+      padding: "14px",
     },
   },
   {
@@ -127,6 +137,9 @@ const NODE_STYLES = [
   },
 ];
 
+// gap (px) between a line end and the node it connects to, on both ends
+const EDGE_GAP = 24;
+
 const EDGE_STYLE = {
   selector: "edge",
   style: {
@@ -136,10 +149,45 @@ const EDGE_STYLE = {
     "target-arrow-shape": "none",
     "arrow-scale": 0.4,
     "curve-style": "bezier",
+    "line-cap": "round",
+    "source-distance-from-node": EDGE_GAP,
+    "target-distance-from-node": EDGE_GAP,
     label: "data(label)",
-    "font-size": 20,
-    color: "#000000",
+    "font-size": 16,
+    color: "#44403c",
+    "text-background-color": "#ffffff",
+    "text-background-opacity": 0.9,
+    "text-background-padding": "3px",
+    "text-background-shape": "roundrectangle",
+    "text-margin-y": -2,
     events: "no", // ignores mouse events prevents highlighting
+  },
+} as const;
+
+// router uplinks: heavier, dark line so the backbone stands out from devices
+const ROUTER_EDGE_STYLE = {
+  selector: "edge.to-router",
+  style: {
+    width: 6,
+    "line-color": "#57534e",
+  },
+} as const;
+
+// device lines: thinner and lighter than the router uplinks
+const DEVICE_EDGE_STYLE = {
+  selector: "edge.to-device",
+  style: {
+    width: 3,
+    "line-color": "#a8a29e",
+  },
+} as const;
+
+const DISABLED_EDGE_STYLE = {
+  selector: "edge.disabled",
+  style: {
+    "line-style": "dashed",
+    "line-color": "#e7e5e4",
+    width: 3,
   },
 } as const;
 
@@ -150,13 +198,21 @@ const createCytoscape = (
   router: EntangledRouter,
 ): Core => {
   const roots = Object.values(router.network_links).map((l) => l.net);
-  roots.push("disabled"); // special node for disabled devices
+  if (elements.some((el) => el.data.id === "disabled")) {
+    roots.push("disabled"); // special node for disabled devices
+  }
 
   return cytoscape({
     container,
     elements,
     roots,
-    style: [...NODE_STYLES, EDGE_STYLE],
+    style: [
+      ...NODE_STYLES,
+      EDGE_STYLE,
+      ROUTER_EDGE_STYLE,
+      DEVICE_EDGE_STYLE,
+      DISABLED_EDGE_STYLE,
+    ],
     layout: {
       name: layoutName,
       // @ts-expect-error - missing properties for a specific layout will be ignored
@@ -176,6 +232,11 @@ export const TopologyContainer = () => {
     queryFn: getCurrentTopology,
   });
 
+  const { data: topologyNetworks } = useQuery({
+    queryKey: ["current-topology-networks"],
+    queryFn: getCurrentTopologyNetworks,
+  });
+
   const networks = useEntangledList(WhsEntangledNetwork);
   const routers = useEntangledList(EntangledRouter);
   const devices = useEntangledList(Device);
@@ -188,8 +249,13 @@ export const TopologyContainer = () => {
 
   const elements = useMemo(
     () =>
-      buildCytoscapeElements(engineRef.current, router, devices as Device[]),
-    [router, router?.network_links, devices],
+      buildCytoscapeElements(
+        engineRef.current,
+        router,
+        devices as Device[],
+        topologyNetworks,
+      ),
+    [router, router?.network_links, devices, topologyNetworks],
   );
 
   useEffect(() => {
