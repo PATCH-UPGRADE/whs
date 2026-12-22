@@ -4,6 +4,16 @@ import { useEntangledObject, useEntangledValue } from "entanglement-react";
 import { SquarePen, TrashIcon } from "lucide-react";
 import { useCallback, useState } from "react";
 import { useForm } from "react-hook-form";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { type Device, VmImage } from "@/models";
@@ -210,6 +220,7 @@ export const columns: ColumnDef<Device>[] = [
       // };
 
       const [editModalOpen, setEditModalOpen] = useState(false);
+      const [deleteModalOpen, setDeleteModalOpen] = useState(false);
       // const [pendingImage, _setPendingImage] = useState<null>(null);
       // const [uploadImageModalOpen, setUploadImageModalOpen] = useState(false);
 
@@ -245,7 +256,10 @@ export const columns: ColumnDef<Device>[] = [
       // });
 
       return (
-        <div className="flex justify-between">
+        <div
+          className="flex justify-between"
+          onClick={(e) => e.stopPropagation()}
+        >
           <div className="flex">
             {/* {data.vm_image?.pending ||
             (data.container_image?.pending && (
@@ -287,7 +301,7 @@ export const columns: ColumnDef<Device>[] = [
             className="self-end"
             onClick={(e) => {
               e.stopPropagation();
-              handleRemove();
+              setDeleteModalOpen(true);
             }}
             disabled={deleteDevice.isPending}
             variant="destructive"
@@ -305,6 +319,28 @@ export const columns: ColumnDef<Device>[] = [
               isUpdate={true}
             />
           )}
+
+          <AlertDialog open={deleteModalOpen} onOpenChange={setDeleteModalOpen}>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>Delete {data.name}?</AlertDialogTitle>
+                <AlertDialogDescription>
+                  This will permanently delete the device. This action cannot be
+                  undone.
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                <AlertDialogAction
+                  className="bg-destructive/20 text-destructive hover:bg-destructive/40"
+                  onClick={handleRemove}
+                >
+                  <TrashIcon data-icon="inline-start" />
+                  Delete
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
         </div>
       );
     },
