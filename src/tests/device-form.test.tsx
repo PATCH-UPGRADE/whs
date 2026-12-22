@@ -35,6 +35,8 @@ vi.mock("@/components/features/devices/hooks", () => ({
 vi.mock("entanglement-react", async (importOriginal) => ({
   ...(await importOriginal<typeof import("entanglement-react")>()),
   useEntangledList: () => [],
+  // the tests pass plain objects, not entangled Device instances
+  useEntangledObject: <T,>(object: T) => object,
 }));
 vi.mock("@tanstack/react-router", () => ({ useNavigate: () => vi.fn() }));
 vi.mock("@/components/features/images/hooks", () => ({
