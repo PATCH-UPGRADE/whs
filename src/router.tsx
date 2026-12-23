@@ -4,7 +4,7 @@ import {
   createRouter,
   type RouteComponent,
 } from "@tanstack/react-router";
-import { DeviceDetail } from "./components/features/devices/DeviceDetail";
+import { DeviceContainer } from "./components/features/devices/Device";
 import { DevicesContainer } from "./components/features/devices/Devices";
 import { ImagesContainer } from "./components/features/images/Images";
 import { ImportExportContainer } from "./components/features/import-export/ImportExport";
@@ -18,7 +18,7 @@ const rootRoute = createRootRoute();
 const routeConfig: Array<[path: string, component: RouteComponent]> = [
   ["/", DevicesContainer],
   ["/devices", DevicesContainer],
-  ["/devices/$deviceId", DeviceDetail],
+  ["/devices/$deviceId", DeviceContainer],
   ["/images", ImagesContainer],
   ["/topologies", TopologiesContainer],
   ["/topologies/$topologyName", TopologyContainer],
