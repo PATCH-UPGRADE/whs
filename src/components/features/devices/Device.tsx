@@ -1,6 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
 import { useParams } from "@tanstack/react-router";
-import { Braces, ScreenShare, SlashIcon, SquareTerminal } from "lucide-react";
+import {
+  Braces,
+  ScreenShare,
+  SlashIcon,
+  SquareTerminal,
+  TableProperties,
+} from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -14,12 +20,18 @@ import {
 import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
+import { DeviceDetails } from "./DeviceDetails";
 import { getDevice } from "./hooks";
 import SerialConnection from "./SerialConnection";
 import { DeviceType } from "./types";
 import VncConnection from "./VncConnection";
 
 const TABS = [
+  {
+    displayed: "Details",
+    value: "details",
+    iconElement: TableProperties,
+  },
   {
     displayed: "Inspect",
     value: "inspect",
@@ -37,7 +49,7 @@ const TABS = [
   },
 ];
 
-export const DeviceDetail = () => {
+export const DeviceContainer = () => {
   const { deviceId } = useParams({ from: "/devices/$deviceId" });
 
   const [currentTab, setCurrentTab] = useState(TABS[0].value);
@@ -155,6 +167,10 @@ export const DeviceDetail = () => {
         </TabsList>
 
         <div className="w-full">
+          <TabsContent value="details">
+            <DeviceDetails device={deviceData} />
+          </TabsContent>
+
           <TabsContent value="inspect">
             <pre className="w-full p-4 overflow-x-auto text-md font-mono rounded bg-zinc-100 text-zinc-800 border border-zinc-200">
               <code className="w-auto">
