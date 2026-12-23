@@ -1,6 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQuery } from "@tanstack/react-query";
-import { useNavigate } from "@tanstack/react-router";
 import {
   flexRender,
   getCoreRowModel,
@@ -53,6 +52,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { cn } from "@/lib/utils";
 import { Device } from "@/models";
 import { getImages } from "../images/hooks";
 import { getCurrentTopologyNetworks } from "../topologies/hooks";
@@ -124,10 +124,7 @@ export const DeviceCreateUpdateModal = ({
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogContent
-        className="p-0 rounded-2xl w-6xl lg:max-w-2xl overflow-hidden"
-        onClick={(e) => e.stopPropagation()}
-      >
+      <DialogContent className="p-0 rounded-2xl w-6xl lg:max-w-2xl overflow-hidden">
         <DialogHeader className="px-6 py-4 border-b gap-1">
           <DialogTitle className="text-xl">{verbLabel} Device</DialogTitle>
           <DialogDescription>{description}</DialogDescription>
@@ -884,8 +881,6 @@ interface DevicesListI {
 }
 
 const DevicesList = ({ devices }: DevicesListI) => {
-  const navigate = useNavigate();
-
   const table = useReactTable({
     data: devices as Device[], // useReactTable doesn't support readonly typeq
     columns: columns,
@@ -918,18 +913,16 @@ const DevicesList = ({ devices }: DevicesListI) => {
           {table.getRowModel().rows.map((row, index) => (
             <tr
               key={index}
-              onClick={() =>
-                navigate({
-                  to: "/devices/$deviceId",
-                  params: { deviceId: row.original.id },
-                })
-              }
-              className="odd:bg-white even:bg-blue-50 cursor-pointer transition-colors hover:bg-gray-200 text-md"
+              className="odd:bg-white even:bg-blue-50 transition-colors hover:bg-gray-200 text-md"
             >
               {row.getVisibleCells().map((cell, index) => (
                 <td
                   key={index}
-                  className="max-w-[125px] truncate px-4 py-3 text-gray-700"
+                  className={cn(
+                    "px-4 py-3 text-gray-700",
+                    // Truncating the actions cell would clip its buttons
+                    cell.column.id !== "actions" && "max-w-[125px] truncate",
+                  )}
                 >
                   {flexRender(cell.column.columnDef.cell, cell.getContext())}
                 </td>
