@@ -10,7 +10,7 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
-import type { FC } from "react";
+import type { FC, ReactNode } from "react";
 import { useForm } from "react-hook-form";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { columns } from "@/components/features/devices/columns";
@@ -26,17 +26,20 @@ import {
 
 const updateDevice = vi.hoisted(() => vi.fn());
 const createDevice = vi.hoisted(() => vi.fn());
+const deleteDevice = vi.hoisted(() => vi.fn());
 
 vi.mock("@/components/features/devices/hooks", () => ({
   useCreateDevice: () => ({ mutate: createDevice, isPending: false }),
-  useDeleteDevice: () => ({ mutate: vi.fn(), isPending: false }),
+  useDeleteDevice: () => ({ mutate: deleteDevice, isPending: false }),
   useUpdateDevice: () => ({ mutate: updateDevice, isPending: false }),
 }));
 vi.mock("entanglement-react", async (importOriginal) => ({
   ...(await importOriginal<typeof import("entanglement-react")>()),
   useEntangledList: () => [],
 }));
-vi.mock("@tanstack/react-router", () => ({ useNavigate: () => vi.fn() }));
+vi.mock("@tanstack/react-router", () => ({
+  Link: ({ children }: { children: ReactNode }) => <a href="/">{children}</a>,
+}));
 vi.mock("@/components/features/images/hooks", () => ({
   getImages: async () => [],
 }));
@@ -64,6 +67,7 @@ afterEach(() => {
   vi.restoreAllMocks();
   updateDevice.mockReset();
   createDevice.mockReset();
+  deleteDevice.mockReset();
 });
 
 const nic = (interface_name: string, extra: Partial<NIC> = {}): NIC => ({
@@ -391,5 +395,42 @@ describe("editing a device", () => {
     const [{ updateDevice: saved }] = updateDevice.mock.calls[0];
     expect(saved.nics[0].ipv4_address).toBe("10.20.100.50");
     expect(saved.nics[0].gateway).toBeNull();
+  });
+});
+
+describe("deleting a device", () => {
+  const openConfirmation = () => {
+    const column = columns.find((c) => c.id === "actions");
+    const Actions = column?.cell as unknown as FC<{
+      row: { original: { id: string; name: string; nics: NIC[] } };
+    }>;
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <Actions
+          row={{ original: { id: "abc123", name: "monitor-01", nics: [] } }}
+        />
+      </QueryClientProvider>,
+    );
+    click("Delete");
+    return screen.getByRole("dialog", { name: "Delete monitor-01?" });
+  };
+
+  it("deletes only after confirmation", () => {
+    const dialog = openConfirmation();
+    expect(deleteDevice).not.toHaveBeenCalled();
+
+    fireEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
+
+    expect(deleteDevice).toHaveBeenCalledWith({ id: "abc123" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("keeps the device when cancelled", () => {
+    const dialog = openConfirmation();
+
+    fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+
+    expect(deleteDevice).not.toHaveBeenCalled();
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 });

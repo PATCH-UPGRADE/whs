@@ -1,11 +1,21 @@
 import { zodResolver } from "@hookform/resolvers/zod";
+import { Link } from "@tanstack/react-router";
 import type { ColumnDef } from "@tanstack/react-table";
 import { useEntangledObject, useEntangledValue } from "entanglement-react";
-import { SquarePen, TrashIcon } from "lucide-react";
+import { Eye, SquarePen, TrashIcon } from "lucide-react";
 import { useCallback, useState } from "react";
 import { useForm } from "react-hook-form";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { type Device, VmImage } from "@/models";
 import { DeviceCreateUpdateModal } from "./Devices";
 import { useDeleteDevice, useUpdateDevice } from "./hooks";
@@ -210,6 +220,7 @@ export const columns: ColumnDef<Device>[] = [
       // };
 
       const [editModalOpen, setEditModalOpen] = useState(false);
+      const [deleteModalOpen, setDeleteModalOpen] = useState(false);
       // const [pendingImage, _setPendingImage] = useState<null>(null);
       // const [uploadImageModalOpen, setUploadImageModalOpen] = useState(false);
 
@@ -245,18 +256,15 @@ export const columns: ColumnDef<Device>[] = [
       // });
 
       return (
-        <div className="flex justify-between">
-          <div className="flex">
+        <div className="flex justify-between gap-2">
+          <div className="flex gap-2">
             {/* {data.vm_image?.pending ||
             (data.container_image?.pending && (
               <>
                 <Button
                   type="button"
                   size="sm"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setUploadImageModalOpen(true);
-                  }}
+                  onClick={() => setUploadImageModalOpen(true)}
                 >
                   Upload
                 </Button>
@@ -271,11 +279,16 @@ export const columns: ColumnDef<Device>[] = [
             ))
           } */}
             <Button
-              className=""
-              onClick={(e) => {
-                e.stopPropagation();
-                setEditModalOpen(true);
-              }}
+              asChild
+              className="bg-blue-800 text-white hover:bg-blue-700 [a]:hover:bg-blue-700"
+            >
+              <Link to="/devices/$deviceId" params={{ deviceId: data.id }}>
+                <Eye />
+                View
+              </Link>
+            </Button>
+            <Button
+              onClick={() => setEditModalOpen(true)}
               disabled={updateDevice.isPending}
             >
               <SquarePen />
@@ -285,10 +298,7 @@ export const columns: ColumnDef<Device>[] = [
 
           <Button
             className="self-end"
-            onClick={(e) => {
-              e.stopPropagation();
-              handleRemove();
-            }}
+            onClick={() => setDeleteModalOpen(true)}
             disabled={deleteDevice.isPending}
             variant="destructive"
           >
@@ -305,6 +315,29 @@ export const columns: ColumnDef<Device>[] = [
               isUpdate={true}
             />
           )}
+
+          <Dialog open={deleteModalOpen} onOpenChange={setDeleteModalOpen}>
+            <DialogContent>
+              <DialogHeader>
+                <DialogTitle>Delete {data.name}?</DialogTitle>
+                <DialogDescription>
+                  This will permanently delete the device. This action cannot be
+                  undone.
+                </DialogDescription>
+              </DialogHeader>
+              <DialogFooter>
+                <DialogClose asChild>
+                  <Button variant="outline">Cancel</Button>
+                </DialogClose>
+                <DialogClose asChild>
+                  <Button variant="destructive" onClick={handleRemove}>
+                    <TrashIcon />
+                    Delete
+                  </Button>
+                </DialogClose>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
         </div>
       );
     },
