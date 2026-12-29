@@ -299,6 +299,7 @@ async def upload_image(request:Request, model_store:model_store_dependency, file
         await file.close()
 
     image_model.pending = False
+    model_store.store_synchronize(image_model)
     model_store.save()
 
     return JSONResponse(content = {

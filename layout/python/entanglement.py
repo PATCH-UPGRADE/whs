@@ -25,6 +25,7 @@ def setup_entanglement(app: FastAPI, model_store: ModelStore) -> None:
                          registries=[model_store, carthage_registry],
                          loop=loop)
     app.state.entanglement_manager = manager
+    model_store.manager = manager
 
 
 class WhsEntanglementDestination(CarthageDestination):

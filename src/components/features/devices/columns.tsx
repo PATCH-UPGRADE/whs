@@ -1,5 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import type { ColumnDef } from "@tanstack/react-table";
+import type { ColumnDef, Row } from "@tanstack/react-table";
 import { useEntangledObject, useEntangledValue } from "entanglement-react";
 import { SquarePen, TrashIcon } from "lucide-react";
 import { useCallback, useState } from "react";
@@ -22,6 +22,9 @@ const VM_IMAGE_STATUS = {
   uploaded: { label: "Uploaded", variant: "green" },
 } as const;
 
+const useLiveDevice = (row: Row<Device>): Device =>
+  useEntangledObject(row.original) ?? row.original;
+
 export const columns: ColumnDef<Device>[] = [
   // {
   //   accessorKey: "id",
@@ -32,18 +35,20 @@ export const columns: ColumnDef<Device>[] = [
     accessorKey: "name",
     meta: { title: "name" },
     header: "Device Name",
+    cell: ({ row }) => useLiveDevice(row).name,
   },
   {
     accessorKey: "description",
     meta: { title: "description" },
     header: "Description",
+    cell: ({ row }) => useLiveDevice(row).description,
   },
   {
     accessorKey: "type",
     meta: { title: "type" },
     header: "Device Type",
     cell: ({ row }) => {
-      return DEVICE_TYPE_TO_DISPLAY_TEXT[row.original.type];
+      return DEVICE_TYPE_TO_DISPLAY_TEXT[useLiveDevice(row).type];
     },
   },
   // {
@@ -115,7 +120,7 @@ export const columns: ColumnDef<Device>[] = [
     meta: { title: "pending" },
     header: "VM Image Status",
     cell: ({ row }) => {
-      const device = useEntangledObject(row.original) ?? row.original;
+      const device = useLiveDevice(row);
       const imageId = device.vm_image_id;
 
       // Return a string: the image is updated in place, so comparing objects would miss changes
@@ -148,7 +153,7 @@ export const columns: ColumnDef<Device>[] = [
     meta: { title: "enabled_for_deployment" },
     header: "Enabled",
     cell: ({ row }) =>
-      row.original.enabled_for_deployment ? (
+      useLiveDevice(row).enabled_for_deployment ? (
         <Badge variant="green">Enabled</Badge>
       ) : (
         <Badge variant="disabled">Disabled</Badge>
@@ -159,7 +164,7 @@ export const columns: ColumnDef<Device>[] = [
     enableHiding: false,
     header: "Actions",
     cell: ({ row }) => {
-      const data = row.original;
+      const data = useLiveDevice(row);
 
       const deleteDevice = useDeleteDevice();
       const updateDevice = useUpdateDevice();
