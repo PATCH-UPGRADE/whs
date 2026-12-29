@@ -399,6 +399,7 @@ class VmImage(IdentifiedModel):
         is_pending = not (Path(directory) / self.name).exists()
         if self.pending != is_pending:
             self.pending = is_pending
+            model_store.store_synchronize(self)
             model_store.save()
         return self.pending
 

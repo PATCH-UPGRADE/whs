@@ -787,9 +787,11 @@ export const DeviceCreateUpdateModal = ({
   );
 };
 
-export const DevicesContainer = () => {
-  const devices = useEntangledList(Device);
+const byName = (a: Device, b: Device) =>
+  a.name.localeCompare(b.name) || a.id.localeCompare(b.id);
 
+export const DevicesContainer = () => {
+  const devices = useEntangledList(Device, { orderBy: byName });
   const createDevice = useCreateDevice();
   const [open, setOpen] = useState(false);
 
